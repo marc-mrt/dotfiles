@@ -11,5 +11,6 @@ hl.on("hyprland.start", function ()
     -- Clipboard history for the pad's Clipboard tab (SUPER+SHIFT+V)
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd("1password")
 end)
 

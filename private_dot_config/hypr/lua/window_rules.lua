@@ -68,5 +68,17 @@ hl.window_rule({
     float  = true,
     center = true,
 })
+
+-- Nautilus: float, like the old Thunar setup. The file portal can launch it
+-- as xdg-desktop-portal-gtk too. No title condition: a normal launch reports
+-- "Loading…" first, and title conditions here do not wait for the final title.
+hl.window_rule({
+    name   = "float-nautilus",
+    match  = { class = "^(org\\.gnome\\.Nautilus|xdg-desktop-portal-gtk)$" },
+    -- Nautilus asks for 890x550; bump 20% so it opens bigger than it requests.
+    size   = "1068 660",
+    float  = true,
+    center = true,
+})
  
 
