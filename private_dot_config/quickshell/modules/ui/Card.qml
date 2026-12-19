@@ -50,6 +50,7 @@ Rectangle {
     // run along an axis, hence the Shape.
     Shape {
         visible: root.tide
+        z: -1   // under the Rectangle's border
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {

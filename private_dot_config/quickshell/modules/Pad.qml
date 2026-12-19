@@ -5,6 +5,7 @@ import "../config"
 import "../services"
 import "./pad" as PadViews
 import "./pad/padLayout.js" as PadLayout
+import "./pad/tileState.js" as TileState
 import "./ui" as W
 
 // Pad content — the Tide grid: a big clock + date above a centred 2x2
@@ -50,6 +51,32 @@ Item {
         contentLeft: Metrics.tideContentLeft })
     readonly property var railRect: root.layout.rail
     readonly property var stripRect: root.layout.strip
+
+    // State line per tile (index = Repeater order: Bluetooth, Network, Sound, System).
+    function tileState(i) {
+        if (i === 0) {
+            if (!Bluetooth.powered)
+                return "Off"
+            const dev = Bluetooth.devices
+                ? Bluetooth.devices.values.find(d => d.connected) : null
+            if (!dev)
+                return "No device"
+            return dev.batteryAvailable
+                ? dev.name + " · " + Math.round(dev.battery * 100) + "%" : dev.name
+        }
+        if (i === 1) {
+            if (Network.ethernetConnected)
+                return "Ethernet · ↓ " + TileState.formatRate(Network.rxRate)
+            if (Network.wifiEnabled && Network.connected)
+                return Network.activeSsid + " · ↓ " + TileState.formatRate(Network.rxRate)
+            return Network.wifiEnabled ? "Disconnected" : "Wi-Fi off"
+        }
+        if (i === 2)
+            return Audio.muted ? "Muted · " + Audio.volume + "%" : Audio.volume + "%"
+        const load = SystemStats.loadAvg.split(" ")[0]
+        return "Load " + (load || "–") + (SystemStats.cpuTempC > 0
+            ? " · " + Math.round(SystemStats.cpuTempC) + " °C" : "")
+    }
 
     // Back to the bare grid. Runs once the exit fade is over (and again on
     // open, for a pad reopened mid-fade) rather than the moment the pad
@@ -237,7 +264,20 @@ Item {
                     height: Metrics.tideTileSide
                     icon: modelData.icon
                     label: modelData.label
+                    stateText: root.tileState(index)
+                    barValue: index === 2 ? (Audio.muted ? 0 : Audio.volume / 100) : -1
                     onClicked: PanelState.toggleInline(modelData.panel)
+
+                    PadViews.SysReadout {
+                        visible: index === 3
+                        anchors.right: parent.right
+                        anchors.rightMargin: Metrics.tideTilePadding + 4
+                        y: Metrics.tideTilePadding
+                    }
+                    PadViews.CpuChart {
+                        visible: index === 3
+                        history: SystemStats.cpuHistory
+                    }
                 }
             }
         }
@@ -249,7 +289,6 @@ Item {
             active: PanelState.inlineOpen !== ""
             anchors.centerIn: parent
             width: root.cardWidth
-            height: item ? item.height : 0
             sourceComponent: W.Card {
                 function moveSelection(d) { overviewView.moveSelection(d) }
                 function nudge(d) { return overviewView.nudge(d) }

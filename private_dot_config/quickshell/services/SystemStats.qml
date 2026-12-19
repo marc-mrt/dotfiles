@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Io
+import "../modules/pad/tileState.js" as TileState
 
 // CPU/RAM/VRAM for the pad overview's ring gauges, plus the detail behind
 // them (modules/pad/SystemMetrics.qml, opened by clicking a ring). Polled,
@@ -24,6 +25,10 @@ QtObject {
     property real cpuPercent: 0
     property real ramPercent: 0
     property real vramPercent: 0
+    // Last 40 CPU readings (one per poll), oldest first; the System tile's chart.
+    readonly property int cpuHistoryLength: 40
+    readonly property var cpuHistory: root._cpuHistory
+    property var _cpuHistory: []
 
     // --- detail ---
     property string cpuModel: ""
@@ -84,8 +89,10 @@ QtObject {
             const total = parts.reduce((a, b) => a + b, 0)
             const dIdle = idle - root.prevIdle
             const dTotal = total - root.prevTotal
-            if (root.prevTotal > 0 && dTotal > 0)
+            if (root.prevTotal > 0 && dTotal > 0) {
                 root.cpuPercent = Math.round((1 - dIdle / dTotal) * 100)
+                root._cpuHistory = TileState.pushSample(root._cpuHistory, root.cpuPercent, root.cpuHistoryLength)
+            }
             root.prevIdle = idle
             root.prevTotal = total
         }
