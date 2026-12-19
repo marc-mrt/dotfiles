@@ -220,50 +220,68 @@ ColumnLayout {
             // needs an Item to move, and the only thing safe to move here
             // is the Translate, which isn't one. `dragging` latches past a
             // small threshold so a click with a shaky hand still counts as
-            // a click, and — since onClicked fires after onReleased with
-            // the flag still set — is also what keeps a completed swipe
-            // from being treated as a click and jumping to the app.
+            // a click (nothing moves, nothing fades); click-vs-swipe at
+            // release is judged by where the card ended up — see onClicked.
             MouseArea {
                 id: cardMa
                 anchors.fill: parent
                 property real pressX: 0
+                // The clamped drag distance as of the last event. Kept
+                // apart from slideOffset.x because a settle animation (or
+                // the next press re-capturing it) leaves the two
+                // momentarily different, and the release/click decisions
+                // must read the gesture, not the animation.
+                property real dragX: 0
                 property bool dragging: false
 
                 onPressed: mouse => {
                     settle.stop()
                     cardMa.pressX = mouse.x
+                    cardMa.dragX = slideOffset.x
                     cardMa.dragging = false
                 }
                 onPositionChanged: mouse => {
-                    const dx = mouse.x - cardMa.pressX
+                    // mouse.x is local to this MouseArea, which rides on
+                    // the card via slideOffset — reading it raw feeds the
+                    // offset back into itself, and the card staggered
+                    // around the cursor. Pointer travel since press is
+                    // (mouse.x - pressX) + slideOffset.x: the card's own
+                    // movement is already subtracted inside mouse.x, so
+                    // adding the applied offset back cancels it exactly,
+                    // whatever clamping did to that offset.
+                    const dx = (mouse.x - cardMa.pressX) + slideOffset.x
                     if (!cardMa.dragging && Math.abs(dx) > 8)
                         cardMa.dragging = true
                     if (!cardMa.dragging)
                         return
-                    slideOffset.x = dx
+                    // Keep the card inside its surface: the notification
+                    // window only leaves slideRoom of travel to the left
+                    // (see shell.qml) and the screen edge bounds the
+                    // right, so past this the card would be chopped
+                    // mid-drag. The clamp is where flingAway aims, so a
+                    // release past the threshold flings on from here.
+                    cardMa.dragX = Math.max(-(card.width + 80),
+                        Math.min(card.width + 80, dx))
+                    slideOffset.x = cardMa.dragX
                     // Fades toward, never to, invisible — the card has to
                     // stay grabbable all the way to the release point.
-                    card.opacity = Math.max(0.2, 1 - Math.abs(dx) / card.width)
+                    card.opacity = Math.max(0.2, 1 - Math.abs(cardMa.dragX) / card.width)
                 }
                 onReleased: {
                     if (!cardMa.dragging)
                         return
-                    if (Math.abs(slideOffset.x) > card.width * 0.3)
+                    if (Math.abs(cardMa.dragX) > card.width * 0.3)
                         card.flingAway()
                     else
                         settle.start()
                 }
                 onClicked: {
-                    // Not `cardMa.dragging` — that latches permanently on
-                    // the first 8px crossing and never resets, so ordinary
-                    // mouse tremor during a plain click (easy to hit across
-                    // a press-hold-release) got misclassified as an
-                    // abandoned swipe: the card visibly nudged/faded for
-                    // the duration of the press, then the click was
-                    // swallowed on release. Judge intent by where the card
-                    // actually ended up instead — if it drifted back near
-                    // home before release, it was always just a click.
-                    if (Math.abs(slideOffset.x) > 8)
+                    // Judge intent by where the card actually ended up
+                    // (dragX — re-captured on every press, so it never
+                    // goes stale): if it drifted back near home before
+                    // release, it was always just a click, no matter how
+                    // far the gesture wandered in between.
+                    if (Math.abs(cardMa.dragX) > 8)
                         return
                     Notifications.activateGroup(card.modelData.messages)
                     // Jumping to another window means the pad is in the

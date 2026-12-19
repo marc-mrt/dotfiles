@@ -176,7 +176,12 @@ ShellRoot {
             right: true
         }
         margins.bottom: 12
-        margins.right: 12
+        // No right margin: the surface runs flush with the screen's edge,
+        // so a card dragged rightward is bounded by the physical screen
+        // rather than by an invisible surface edge just inside it. The
+        // stack's rightMargin below holds the cards themselves at the
+        // resting spot a 12px margin used to give them.
+        margins.right: 0
 
         // A hairline of slack around the stack. The cards are content-sized
         // and this window was sized flush to them, which made a card's 1px
@@ -187,11 +192,29 @@ ShellRoot {
         // was the one going missing. Nothing here should ever be drawn
         // against the very edge of its own surface.
         readonly property int slack: 2
+        // Empty surface to the LEFT of the cards, exactly as far as a swipe
+        // can carry one (card width + the fling's 80px overshoot — see
+        // NotificationStack's drag clamp and flingAway, keep in step), so a
+        // dragged card travels over the desktop instead of being chopped by
+        // the surface's own edge. Rightward there is nothing to reserve:
+        // the screen edge is 14px away (12 margin + 2 slack) and is the
+        // natural bound.
+        readonly property int slideRoom: Metrics.notifCardWidth + 80
+        // The + 12 puts back the width the old margins.right: 12 consumed
+        // between the cards and the screen edge — with the margin gone it
+        // has to be carried by the width instead, or the cards would rest
+        // 12px too far left.
         implicitWidth: notifContent.implicitWidth + notifWin.slack * 2
+            + notifWin.slideRoom + 12
         implicitHeight: notifContent.implicitHeight + notifWin.slack * 2
         exclusiveZone: 0
         focusable: false
         color: "transparent"
+
+        // Input stays on the stack itself: without this the slideRoom strip
+        // would swallow clicks aimed at the desktop underneath — the reason
+        // this window is sized to its content at all.
+        mask: Region { item: notifContent }
 
         WlrLayershell.layer: WlrLayer.Overlay
 
@@ -199,6 +222,11 @@ ShellRoot {
             id: notifContent
             anchors.fill: parent
             anchors.margins: notifWin.slack
+            // Left: the slideRoom strip. Right: 12 screen margin + slack —
+            // the cards' resting right edge stays 14px from the screen,
+            // exactly where margins.right: 12 plus a 2px inset put it.
+            anchors.leftMargin: notifWin.slack + notifWin.slideRoom
+            anchors.rightMargin: notifWin.slack + 12
         }
     }
 
