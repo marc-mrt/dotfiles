@@ -4,17 +4,18 @@ import Quickshell
 import "../config"
 import "../services"
 import "./pad" as PadViews
+import "./pad/padLayout.js" as PadLayout
 import "./ui" as W
 
-// Pad content — a single fixed-position card floating ~30% from the top,
-// horizontally centered (window/positioning chrome lives in shell.qml).
-// Replaces Bar.qml + Drawer.qml: one surface, always showing the meta-info
-// overview, with everything else — network, bluetooth, brightness, volume,
-// search and the calendar — as exclusive tabs embedded right there (see
-// modules/pad/Overview.qml). Nothing takes over the whole card the way the
-// old drawer did anymore, so there's exactly one view to reason about.
-// Notifications live entirely outside the pad (see
-// modules/NotificationStack.qml).
+// Pad content — the Tide grid: a big clock + date above a centred 2x2
+// cluster of four large Tiles (Bluetooth, Network, Sound, System), painted
+// straight over the desktop with no slab behind. Geometry comes from the
+// screen (modules/pad/padLayout.js, tokens in config/Metrics.qml); the rail
+// and strip rects are computed and exposed for later units but not drawn yet.
+// Window/positioning chrome lives in shell.qml. Until the in-grid panels
+// land, a tile click (or typing, which opens search) shows today's overview
+// card centred over the dimmed grid. Notifications live entirely outside the
+// pad (see modules/NotificationStack.qml).
 Item {
     id: root
 
@@ -36,17 +37,31 @@ Item {
 
     // True from the first frame of the open pop until the exit fade has
     // finished; shell.qml keeps the window mapped for exactly that long.
-    readonly property bool fading: card.opacity > 0
-    property alias card: card
+    readonly property bool fading: stage.opacity > 0
+    // Blur region target (shell.qml): the whole cluster for now.
+    property alias card: cluster
 
-    // Back to a bare overview. Runs once the exit fade is over (and again
-    // on open, for a pad reopened mid-fade) rather than the moment the pad
-    // closes, so the card doesn't collapse under the fade.
+    // Grid geometry, computed from the screen. rail/strip are exposed for
+    // the units that draw them.
+    readonly property var layout: PadLayout.compute(root.width, root.height, {
+        gap: Metrics.tideGap, tileSide: Metrics.tideTileSide,
+        stripTile: Metrics.tideStripTile, stripOffset: Metrics.tideStripOffset,
+        clockGap: Metrics.tideClockGap, clockBlockH: Metrics.tideClockBlockH,
+        contentLeft: Metrics.tideContentLeft })
+    readonly property var railRect: root.layout.rail
+    readonly property var stripRect: root.layout.strip
+
+    // Back to the bare grid. Runs once the exit fade is over (and again on
+    // open, for a pad reopened mid-fade) rather than the moment the pad
+    // closes, so nothing collapses under the fade.
     function reset() {
-        widthBehavior.enabled = false
-        heightBehavior.enabled = false
         PanelState.close()
         keyCatcher.text = ""
+    }
+
+    // Forward a key to the open legacy card; no-op (undefined) when none.
+    function legacyCall(name, arg) {
+        return legacy.item ? legacy.item[name](arg) : undefined
     }
 
     readonly property bool windowActive: root.Window.active
@@ -57,9 +72,9 @@ Item {
             PadState.close()
     }
 
-    // Reset to a clean overview every time the pad closes, so it never
-    // reopens mid-search or mid-panel (SUPER+SPACE/SUPER+Tab always land
-    // exactly where PadState.toggle() asked).
+    // Reset to a clean grid every time the pad closes, so it never reopens
+    // mid-search or mid-panel (SUPER+SPACE/SUPER+Tab always land exactly
+    // where PadState.toggle() asked).
     Connections {
         target: PadState
         function onShownChanged() {
@@ -67,30 +82,17 @@ Item {
                 root.everActive = false
                 Notifications.clearSelection()
             } else {
-                // reset() turns the size Behaviors off *before* it collapses
-                // the card, so the change writes straight to width/height. A
-                // hidden window's animation clock never ticks (Qt suspends
-                // it while unexposed), so a Behavior left enabled would start
-                // a collapse that only advances once the pad is shown again
-                // — which is what once made it look like it "folds" open.
                 root.reset()
                 // Reopened mid-fade the window never lost focus, so there
                 // is no activation edge left to set this.
                 root.everActive = root.windowActive
-                // Back on now that the card is settled and about to show
-                // again, so in-session changes (expanding a tab, growing for
-                // search) still animate normally.
-                widthBehavior.enabled = true
-                heightBehavior.enabled = true
             }
         }
     }
 
-    // inlineOpen is the single source of truth for which overview tab is
-    // selected, including "search" — whenever it moves away from "search"
-    // (a widget tab was clicked, or everything closed), drop the leftover
-    // query too so resuming typing later starts fresh instead of resuming
-    // whatever was typed before you navigated away.
+    // inlineOpen is the single source of truth for which panel is open,
+    // including "search" — whenever it moves away from "search", drop the
+    // leftover query too so resuming typing later starts fresh.
     Connections {
         target: PanelState
         function onInlineOpenChanged() {
@@ -101,132 +103,174 @@ Item {
         }
     }
 
-    // Click outside the card: fully close the pad.
+    // Click outside any card: fully close the pad.
     MouseArea {
         anchors.fill: parent
         onClicked: PadState.close()
     }
 
-    W.Card {
-        id: card
-        anchors.top: parent.top
-        anchors.topMargin: parent.height * Metrics.padTopFraction
-        // padWin is the full screen now, so plain centering against the
-        // parent is true screen-centering (it used to be narrower than the
-        // screen, which is why this went through Quickshell.screens[0]).
-        x: (parent.width - width) / 2
-        width: root.cardWidth
-        height: inner.implicitHeight + Metrics.padPaddingTop + Metrics.padPadding
-        radius: Metrics.radiusLarge
-        // Accent border = "this surface has the compositor's focus", which
-        // the pad genuinely does: it is a real toplevel that Hyprland
-        // focuses on map (shell.qml). It's the only surface that wears it —
-        // modules/NotificationStack.qml's cards used to match this for
-        // looks alone and have gone neutral so the cue stays meaningful.
-        accented: true
+    // Always focused while the pad is shown, so Escape works from any
+    // view. Typing always means "search": it opens the search card.
+    TextInput {
+        id: keyCatcher
+        visible: false
+        focus: PadState.shown
+        Keys.onEscapePressed: PadState.close()
+        Keys.onUpPressed: root.legacyCall("moveSelection", -1)
+        Keys.onDownPressed: root.legacyCall("moveSelection", 1)
+        // Sliders and page bars in the open tab; unhandled (search, no
+        // tab) falls through to plain cursor movement.
+        Keys.onLeftPressed: (event) => event.accepted = root.legacyCall("nudge", -1) === true
+        Keys.onRightPressed: (event) => event.accepted = root.legacyCall("nudge", 1) === true
+        // A notification selection (Tab, below) takes over Enter the same
+        // way it takes over Backspace/Delete — whichever thing Tab last
+        // pointed at is what the other keys act on.
+        Keys.onReturnPressed: {
+            if (Notifications.selectedGroupId !== -1)
+                Notifications.activateSelected()
+            else
+                root.legacyCall("activateSelected")
+        }
+        // Tab/Shift+Tab cycle the notification stack rather than doing
+        // normal focus-chain traversal, since this is the only focusable
+        // item in the pad anyway. Backspace/Delete only dismiss the
+        // selected notification instead of editing the search text while
+        // one is actually selected.
+        Keys.onPressed: (event) => {
+            if (event.key === Qt.Key_Tab) {
+                if (event.modifiers & Qt.ShiftModifier)
+                    Notifications.selectPrev()
+                else
+                    Notifications.selectNext()
+                event.accepted = true
+            } else if (Notifications.selectedGroupId !== -1
+                    && (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
+                Notifications.dismissSelected()
+                event.accepted = true
+            }
+        }
+        onTextEdited: {
+            PadState.searchQuery = text
+            if (text.length > 0)
+                PanelState.inlineOpen = "search"
+            else if (PanelState.inlineOpen === "search")
+                PanelState.inlineOpen = ""
+        }
+    }
 
-        // Opens with a soft pop rather than just snapping onto screen.
-        // Starts at rest (0/0.96) so the very first frame the window is
-        // mapped on already reads as "mid-animation in", not a flash of
-        // full opacity before the anim catches up. The way out is the same
-        // pop reversed and quicker — focus only returns to the window
-        // underneath once this surface unmaps, so the exit must not linger.
+    // Everything visible lives under `stage`, which carries the open/close
+    // pop. Starts at rest (0 / 0.96) so the first mapped frame already
+    // reads as mid-animation in; the way out is the same pop reversed and
+    // quicker — focus only returns to the window underneath once this
+    // surface unmaps, so the exit must not linger.
+    Item {
+        id: stage
+        anchors.fill: parent
         opacity: PadState.shown ? 1 : 0
         scale: PadState.shown ? 1 : 0.96
-        transformOrigin: Item.Top
+        transformOrigin: Item.Center
         readonly property int popDuration: PadState.shown ? Metrics.durationNormal : Metrics.durationFast
-        Behavior on opacity { NumberAnimation { duration: card.popDuration; easing.type: Metrics.easingStandard } }
-        Behavior on scale { NumberAnimation { duration: card.popDuration; easing.type: Metrics.easingStandard } }
+        Behavior on opacity { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
+        Behavior on scale { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
         onOpacityChanged: {
-            if (card.opacity === 0 && !PadState.shown)
+            if (stage.opacity === 0 && !PadState.shown)
                 root.reset()
         }
 
-        // id'd so onShownChanged above can turn these off before closing —
-        // see the comment there for why. Starts disabled to match
-        // PadState.shown's initial false; onShownChanged takes over toggling
-        // it imperatively from the first shown change onward.
-        Behavior on width { id: widthBehavior; enabled: false; NumberAnimation { duration: Metrics.durationNormal; easing.type: Easing.OutCubic } }
-        Behavior on height { id: heightBehavior; enabled: false; NumberAnimation { duration: Metrics.durationNormal; easing.type: Easing.OutCubic } }
-
-        // Click on empty card space: step back from a drill-down panel to
-        // the overview it was opened from (same gesture the old bar used to
-        // close whichever panel was open) — also collapses any open
-        // overview tab, since PanelState.close() clears inlineOpen too.
-        MouseArea {
-            anchors.fill: parent
-            onClicked: PanelState.close()
+        SystemClock {
+            id: clock
+            precision: SystemClock.Minutes
         }
 
-        // Always focused while the pad is shown, so Escape works from any
-        // view. Typing always means "search": it takes over whichever
-        // overview tab was selected, same as clicking a different tab
-        // would. (It used to go read-only while a full-card panel was up,
-        // so background typing couldn't quietly rewrite the query you'd
-        // land on when backing out — there is no such panel anymore.)
-        TextInput {
-            id: keyCatcher
-            visible: false
-            focus: PadState.shown
-            Keys.onEscapePressed: PadState.close()
-            Keys.onUpPressed: overview.moveSelection(-1)
-            Keys.onDownPressed: overview.moveSelection(1)
-            // Sliders and page bars in the open tab; unhandled (search, no
-            // tab) falls through to plain cursor movement.
-            Keys.onLeftPressed: (event) => event.accepted = overview.nudge(-1)
-            Keys.onRightPressed: (event) => event.accepted = overview.nudge(1)
-            // A notification selection (Tab, below) takes over Enter the
-            // same way it takes over Backspace/Delete — whichever thing
-            // Tab last pointed at is what the other keys act on.
-            Keys.onReturnPressed: {
-                if (Notifications.selectedGroupId !== -1)
-                    Notifications.activateSelected()
-                else
-                    overview.activateSelected()
+        Column {
+            x: root.layout.clock.x
+            y: root.layout.clock.y
+            width: root.layout.clock.width
+            height: root.layout.clock.height
+            spacing: 4
+            opacity: legacy.active ? 0.35 : 1
+            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDateTime(clock.date, "HH:mm")
+                color: Colors.tideLabel
+                font.family: "Inter"
+                font.pixelSize: Metrics.tideClock
+                font.weight: Font.Light
             }
-            // Tab/Shift+Tab cycle the notification stack (independent of
-            // the pad's own overview tabs — see services/Notifications.qml)
-            // rather than doing normal focus-chain traversal, since this is
-            // the only focusable item in the pad anyway. Backspace/Delete
-            // only dismiss the selected notification instead of editing the
-            // search text while one is actually selected, so typing a query
-            // is unaffected until Tab has been pressed.
-            Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Tab) {
-                    if (event.modifiers & Qt.ShiftModifier)
-                        Notifications.selectPrev()
-                    else
-                        Notifications.selectNext()
-                    event.accepted = true
-                } else if (Notifications.selectedGroupId !== -1
-                        && (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
-                    Notifications.dismissSelected()
-                    event.accepted = true
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDateTime(clock.date, "dddd d MMMM")
+                color: Colors.alpha(Colors.accent, 0.70)
+                font.family: "Inter"
+                font.pixelSize: Metrics.tideDate
+            }
+        }
+
+        // The 2x2 cluster. Itself transparent; the Tiles are the cards.
+        Item {
+            id: cluster
+            x: root.layout.cluster.x
+            y: root.layout.cluster.y
+            width: root.layout.cluster.width
+            height: root.layout.cluster.height
+            property real radius: Metrics.tideRadiusTile
+            opacity: legacy.active ? 0.35 : 1
+            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+
+            Repeater {
+                // `panel` is the legacy tab each tile opens until in-grid
+                // panels land.
+                model: [
+                    { icon: "bluetooth", label: "Bluetooth", panel: "bluetooth" },
+                    { icon: "wifi-high", label: "Network", panel: "network" },
+                    { icon: "volume-2", label: "Sound", panel: "volume" },
+                    { icon: "settings", label: "System", panel: "system" }
+                ]
+                W.Tile {
+                    required property var modelData
+                    required property int index
+                    x: (index % 2) * (Metrics.tideTileSide + Metrics.tideGap)
+                    y: Math.floor(index / 2) * (Metrics.tideTileSide + Metrics.tideGap)
+                    width: Metrics.tideTileSide
+                    height: Metrics.tideTileSide
+                    icon: modelData.icon
+                    label: modelData.label
+                    onClicked: PanelState.toggleInline(modelData.panel)
                 }
             }
-            onTextEdited: {
-                PadState.searchQuery = text
-                if (text.length > 0)
-                    PanelState.inlineOpen = "search"
-                else if (PanelState.inlineOpen === "search")
-                    PanelState.inlineOpen = ""
-            }
         }
 
-        Item {
-            id: inner
-            x: Metrics.padPadding
-            y: Metrics.padPaddingTop
-            width: parent.width - Metrics.padPadding * 2
-            implicitHeight: overview.implicitHeight
+        // Today's overview card, only while a tab or search is open:
+        // centred over the dimmed grid. Replaced by in-grid panels later.
+        Loader {
+            id: legacy
+            active: PanelState.inlineOpen !== ""
+            anchors.centerIn: parent
+            width: root.cardWidth
+            height: item ? item.height : 0
+            sourceComponent: W.Card {
+                function moveSelection(d) { overviewView.moveSelection(d) }
+                function nudge(d) { return overviewView.nudge(d) }
+                function activateSelected() { overviewView.activateSelected() }
+                height: overviewView.implicitHeight + Metrics.padPaddingTop + Metrics.padPadding
+                radius: Metrics.radiusLarge
+                // Accent border = "this surface has the compositor's focus",
+                // which the pad genuinely does (shell.qml).
+                accented: true
 
-            // Instantiated directly, not through a Loader: the Loader only
-            // existed to swap the overview out for the full-card calendar
-            // panel, and the calendar is an inline tab now like everything
-            // else, so there's only ever one thing to show here.
-            PadViews.Overview {
-                id: overview
-                width: parent.width
+                // Click on empty card space: step back to the bare grid.
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: PanelState.close()
+                }
+                PadViews.Overview {
+                    id: overviewView
+                    x: Metrics.padPadding
+                    y: Metrics.padPaddingTop
+                    width: parent.width - Metrics.padPadding * 2
+                }
             }
         }
     }
