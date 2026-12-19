@@ -37,6 +37,7 @@ Item {
     // True from the first frame of the open pop until the exit fade has
     // finished; shell.qml keeps the window mapped for exactly that long.
     readonly property bool fading: card.opacity > 0
+    property alias card: card
 
     // Back to a bare overview. Runs once the exit fade is over (and again
     // on open, for a pad reopened mid-fade) rather than the moment the pad

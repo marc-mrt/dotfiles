@@ -46,9 +46,11 @@ hl.window_rule({
 -- can't resize itself after map -- Hyprland keeps the size it configured
 -- and ignores later requests -- so the card inside does the growing).
 -- Everything visible is drawn by the shell itself onto a transparent
--- surface, hence no border, no rounding and no blur: the compositor
--- decorating a screen-sized transparent window would just put a frame
--- around the whole monitor and blur the entire desktop.
+-- surface, hence no border and no rounding: the compositor decorating a
+-- screen-sized transparent window would just put a frame around the
+-- whole monitor. Blur is different: a window that sets a blur region
+-- (the pad does, around its card) is blurred only inside it, but one
+-- without a region is blurred whole, so the others opt out below.
 hl.window_rule({
     name        = "quickshell-pad",
     match       = { class = "^org\\.quickshell$" },
@@ -57,8 +59,14 @@ hl.window_rule({
     move        = "0 0",
     border_size = 0,   -- not no_border, which this parser rejects
     rounding    = 0,
-    no_blur     = true,
     no_anim     = true,
+})
+
+-- Switcher and Lutris set no blur region: without this, whole screen blur.
+hl.window_rule({
+    name   = "quickshell-no-blur",
+    match  = { class = "^org\\.quickshell$", title = "^quickshell-(window-switcher|lutris)$" },
+    no_blur = true,
 })
 
 -- Common floating dialogs
