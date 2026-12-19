@@ -11,6 +11,9 @@ Card {
     property string icon: ""
     property string label: ""
     property string stateText: ""
+    // Thin bar under the state line (0..1); -1 = none. The row is always
+    // reserved so every tile's state line sits on the same baseline.
+    property real barValue: -1
     // Keyboard cursor is on this tile (set by the pad's grid walk).
     property bool focused: false
     default property alias content: slot.data
@@ -37,6 +40,7 @@ Card {
         spacing: 4
 
         Text {
+            id: labelText
             text: root.label
             color: Colors.tideLabel
             font.family: "Inter"
@@ -50,6 +54,23 @@ Card {
             font.pixelSize: Metrics.tideStateLine
             elide: Text.ElideRight
             width: parent.width
+            font.features: { "tnum": 1 }
+        }
+        Item {
+            width: labelText.implicitWidth
+            height: 4
+            Rectangle {
+                visible: root.barValue >= 0
+                anchors.fill: parent
+                radius: 2
+                color: Colors.alpha(Colors.tideLabel, 0.14)
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, root.barValue))
+                    height: 4
+                    radius: 2
+                    color: Colors.accent
+                }
+            }
         }
     }
 

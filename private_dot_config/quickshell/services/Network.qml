@@ -14,6 +14,9 @@ QtObject {
     property int activeSignal: 0
     property bool ethernetConnected: false
     // [{ ssid, signal, security, secured, active }]
+    // Download rate of the default-route interface in bytes/s, sampled
+    // while the pad is shown (the pad's Network tile).
+    property real rxRate: 0
     property var networks: []
     // Saved Wi-Fi connections, highest autoconnect priority first (ties by
     // name): [{ uuid, name, ssid, priority, autoconnect, active }]. Every
@@ -280,6 +283,36 @@ QtObject {
                 root.refresh()
             }
         }
+    }
+
+    // rx_bytes of the default-route interface; rate = delta / elapsed.
+    property real prevRx: -1
+    property real prevRxAt: 0
+    property Process rxProc: Process {
+        command: ["sh", "-c", "d=$(ip route show default | awk '{print $5; exit}'); [ -n \"$d\" ] && cat /sys/class/net/$d/statistics/rx_bytes"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const now = Date.now()
+                const rx = Number(text.trim())
+                if (text.trim() === "" || isNaN(rx)) {
+                    root.rxRate = 0
+                    root.prevRx = -1
+                } else {
+                    if (root.prevRx >= 0 && rx >= root.prevRx && now > root.prevRxAt)
+                        root.rxRate = (rx - root.prevRx) / ((now - root.prevRxAt) / 1000)
+                    root.prevRx = rx
+                    root.prevRxAt = now
+                }
+            }
+        }
+    }
+    property Timer rxPoll: Timer {
+        interval: 2000
+        running: PadState.shown
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: rxProc.running = true
+        onRunningChanged: if (!running) { root.prevRx = -1; root.rxRate = 0 }
     }
 
     // Every consumer of this state lives in the pad (tab and chips), so
