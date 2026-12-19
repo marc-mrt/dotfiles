@@ -115,6 +115,13 @@ ShellRoot {
         implicitHeight: padWin.screen.height
         color: "transparent"
 
+        // Compositor blur only behind the card (the rest is transparent
+        // desktop); needs the quickshell-pad rule to leave blur on.
+        BackgroundEffect.blurRegion: Region {
+            item: padContent.card
+            radius: padContent.card.radius
+        }
+
         Pad {
             id: padContent
             anchors.fill: parent
