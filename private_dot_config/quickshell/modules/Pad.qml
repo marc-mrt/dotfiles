@@ -11,8 +11,9 @@ import "./ui" as W
 // Pad content — the Tide grid: a big clock + date above a centred 2x2
 // cluster of four large Tiles (Bluetooth, Network, Sound, System), painted
 // straight over the desktop with no slab behind. Geometry comes from the
-// screen (modules/pad/padLayout.js, tokens in config/Metrics.qml); the rail
-// and strip rects are computed and exposed for later units but not drawn yet.
+// screen (modules/pad/padLayout.js, tokens in config/Metrics.qml); the
+// power rail (modules/pad/Rail.qml) and shortcut strip (modules/pad/Strip.qml)
+// sit in the rects it computes.
 // Window/positioning chrome lives in shell.qml. Until the in-grid panels
 // land, a tile click (or typing, which opens search) shows today's overview
 // card centred over the dimmed grid. Notifications live entirely outside the
@@ -280,6 +281,25 @@ Item {
                     }
                 }
             }
+        }
+
+        // The power rail beside the cluster and the shortcut strip below
+        // it (units C): own components, laid out from padLayout.js. They
+        // dim with the grid while a legacy panel is open so they never
+        // compete with the card.
+        PadViews.Rail {
+            x: root.railRect.x
+            y: root.railRect.y
+            width: root.railRect.width
+            height: root.railRect.height
+            opacity: legacy.active ? 0.35 : 1
+            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+        }
+        PadViews.Strip {
+            x: root.stripRect.x
+            y: root.stripRect.y
+            opacity: legacy.active ? 0.35 : 1
+            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
         }
 
         // Today's overview card, only while a tab or search is open:
