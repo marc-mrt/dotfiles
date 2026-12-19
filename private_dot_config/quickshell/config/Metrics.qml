@@ -100,4 +100,28 @@ QtObject {
     // Icon-button glyph/backing — see modules/ui/IconButton.qml
     readonly property int iconButtonGlyphSize: 26
     readonly property int iconButtonSize: 41
+
+    // Tide grid (modules/Pad.qml, layout in modules/pad/padLayout.js).
+    readonly property int tideGap: 14
+    readonly property int tideTileSide: 360
+    readonly property int tideStripTile: 72
+    readonly property int tideStripOffset: 32
+    readonly property int tideClockGap: 36
+    readonly property int tideClockBlockH: 175
+    readonly property int tideWindowColumnWidth: 340
+    // Window column + its margins: the grid never reaches left of this.
+    readonly property int tideContentLeft: tideWindowColumnWidth + 32
+    readonly property int tideThumbWidth: 308
+    readonly property int tideThumbHeight: 210
+    readonly property int tideRailIcon: 52
+    readonly property int tideTileIcon: 38
+    readonly property int tideStripIcon: 22
+    readonly property int tideLabelBig: 28
+    readonly property int tideLabelSmall: 13
+    readonly property int tideStateLine: 15
+    readonly property int tideClock: 120
+    readonly property int tideDate: 26
+    readonly property int tideTilePadding: 22
+    readonly property int tideRadiusTile: 10
+    readonly property int tideRadiusPanel: 12
 }

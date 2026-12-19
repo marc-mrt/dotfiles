@@ -15,6 +15,18 @@ QtObject {
     // remove) rather than load-related.
     readonly property color destructive: palette.destructive ?? "#f7768e"
 
+    // Tide look (modules/ui/Card.qml `tide`). Only the spec's named literals
+    // the scheme has no role for: label / secondary text, amber, and the
+    // blue-black glass gradient stops. Accent, borders and tints derive
+    // from the scheme's accent at the call sites.
+    readonly property color tideLabel: "#e6f1f3"
+    readonly property color tideSecondary: "#8fb3b8"
+    readonly property color tideAmber: "#e0a458"
+    readonly property color tideFillTop: Qt.rgba(24 / 255, 40 / 255, 54 / 255, 0.80)
+    readonly property color tideFillBottom: Qt.rgba(10 / 255, 18 / 255, 26 / 255, 0.82)
+    readonly property color tideFillTopHot: Qt.rgba(30 / 255, 50 / 255, 66 / 255, 0.86)
+    readonly property color tideFillBottomHot: Qt.rgba(14 / 255, 24 / 255, 34 / 255, 0.88)
+
     function alpha(color, a) {
         return Qt.rgba(color.r, color.g, color.b, a)
     }

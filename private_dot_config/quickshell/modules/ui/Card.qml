@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../../config"
 
 // Every translucent bordered surface in the shell. Two variants, because
@@ -26,13 +27,39 @@ Rectangle {
 
     property bool sunken: false
     property bool accented: false
+    property bool tide: false
+    // Pointer over a tide card: stronger fill and border.
+    property bool hot: false
+    // Extra tint over the tide fill (toggle on / armed); transparent = none.
+    property color tint: "transparent"
 
-    radius: root.sunken ? Metrics.radiusSection : Metrics.radiusCard
-    color: root.sunken
+    radius: root.tide ? Metrics.tideRadiusTile
+        : root.sunken ? Metrics.radiusSection : Metrics.radiusCard
+    color: root.tide ? "transparent" : root.sunken
         ? Colors.alpha(Colors.base, 0.45)
         : Colors.alpha(Colors.surface, 0.92)
     border.width: 1
-    border.color: root.accented
+    border.color: root.tide
+        ? Colors.alpha(Colors.accent, root.hot ? 0.40 : 0.14)
+        : root.accented
         ? Colors.accent
         : Colors.alpha(Colors.text, root.sunken ? 0.06 : 0.10)
+    Behavior on border.color { enabled: root.tide; ColorAnimation { duration: Metrics.durationFast } }
+
+    // Diagonal glass fill, top-left lighter. A Rectangle gradient can only
+    // run along an axis, hence the Shape.
+    Shape {
+        visible: root.tide
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0; x2: root.width; y2: root.height
+                GradientStop { position: 0; color: Qt.tint(root.hot ? Colors.tideFillTopHot : Colors.tideFillTop, root.tint) }
+                GradientStop { position: 1; color: Qt.tint(root.hot ? Colors.tideFillBottomHot : Colors.tideFillBottom, root.tint) }
+            }
+            PathRectangle { width: root.width; height: root.height; radius: root.radius }
+        }
+    }
 }
