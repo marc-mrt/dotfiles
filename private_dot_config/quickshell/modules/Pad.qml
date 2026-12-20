@@ -407,6 +407,9 @@ Item {
                     stateText: root.tileState(index)
                     barValue: index === 2 ? (Audio.muted ? 0 : Audio.volume / 100) : -1
                     focused: root.focusedId === gridId
+                    // The pane stands in for its source card while it is up;
+                    // both at once stack two translucent fills.
+                    opacity: pane.visible && pane.panelId === gridId ? 0 : 1
                     onClicked: PanelState.toggleInline(modelData.panel)
 
                     PadViews.SysReadout {
@@ -441,6 +444,7 @@ Item {
             x: root.stripRect.x
             y: root.stripRect.y
             focusedId: root.focusedId
+            hiddenId: pane.visible ? pane.panelId : ""
             opacity: pane.gridOpacity
             Behavior on opacity { NumberAnimation { duration: 120 } }
         }

@@ -14,6 +14,8 @@ Row {
 
     spacing: Metrics.tideGap
     property string focusedId: ""
+    // The card the pane currently stands in for; Pad.qml sets it.
+    property string hiddenId: ""
     readonly property var cards: [notifications, bright, clipboard, search, media, caffeine]
 
     function activate(id) {
@@ -33,8 +35,8 @@ Row {
     readonly property bool notifOn: !Notifications.dnd
 
     // The five square strip cards. Toggles carry their state in the look —
-    // on: teal tint, teal border, full icon; off: dimmed icon and label —
-    // so an off toggle never reads as a plain button (spec stories 27-28).
+    // on: teal tint, teal border, full icon; off: dimmed icon — so an off
+    // toggle never reads as a plain button (spec stories 27-28).
     component Tile72: W.Card {
         id: tile
 
@@ -52,6 +54,7 @@ Row {
 
         width: Metrics.tideStripTile
         height: Metrics.tideStripTile
+        opacity: root.hiddenId === tile.gridId ? 0 : 1
         tide: true
         hot: ma.containsMouse || ma.pressed
         tint: isToggle && toggledOn ? Colors.alpha(Colors.accent, 0.30) : "transparent"
@@ -62,7 +65,6 @@ Row {
 
         W.Icon {
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: -10
             name: tile.icon
             size: Metrics.tideStripIcon
             // r4 (Marc): hover/activation turns the icon white, not accent;
@@ -72,19 +74,6 @@ Row {
                 : !tile.isToggle ? Colors.accent
                 : Colors.alpha(Colors.accent, 0.4)
             Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
-        }
-        Text {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 8
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: tile.label
-            color: !tile.isToggle || tile.toggledOn
-                ? Colors.tideLabel : Colors.alpha(Colors.tideLabel, 0.45)
-            font.family: "Inter"
-            font.pixelSize: Metrics.tideLabelSmall
         }
         FocusRing {
             active: root.focusedId === tile.gridId
