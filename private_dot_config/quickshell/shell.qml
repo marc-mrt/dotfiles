@@ -42,8 +42,15 @@ ShellRoot {
 
     IpcHandler {
         target: "lutris"
+        // SUPER+G: the pad, opened on its Games pane (r5).
         function toggle() {
-            Lutris.toggle()
+            if (PadState.shown && PanelState.inlineOpen === "games") {
+                PadState.close()
+                return
+            }
+            if (!PadState.shown)
+                PadState.toggle()
+            PanelState.inlineOpen = "games"
         }
     }
 
@@ -179,22 +186,6 @@ ShellRoot {
         color: "transparent"
 
         WindowSwitcher {
-            anchors.fill: parent
-        }
-    }
-
-    // Library — the same real-toplevel trick as the switcher, with independent state.
-    FloatingWindow {
-        id: lutrisWin
-        screen: Quickshell.screens[0]
-        visible: Lutris.shown
-        title: "quickshell-lutris"
-
-        implicitWidth: lutrisWin.screen.width
-        implicitHeight: lutrisWin.screen.height
-        color: "transparent"
-
-        LutrisPanel {
             anchors.fill: parent
         }
     }

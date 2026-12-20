@@ -7,9 +7,9 @@ import "../ui" as W
 
 // The strip under the cluster (spec user stories 22-28): Notifications
 // toggle, compact brightness tile, Clipboard / Search / Media shortcuts
-// and the Caffeine toggle, at root.stripRect. Total width 6 * 72 +
-// 5 * gap = 502 = padLayout's stripW — since round 2 every strip card
-// is exactly one strip tile.
+// Games (r5) and the Caffeine toggle, at root.stripRect. Total width
+// 7 * 72 + 6 * gap = padLayout's stripW — every strip card is exactly one
+// strip tile.
 Row {
     id: root
 
@@ -17,12 +17,12 @@ Row {
     property string focusedId: ""
     // The card the pane currently stands in for; Pad.qml sets it.
     property string hiddenId: ""
-    readonly property var cards: [notifications, bright, clipboard, search, media, caffeine]
+    readonly property var cards: [notifications, bright, clipboard, search, media, games, caffeine]
 
     function activate(id) {
         if (id === "brightness")
             return
-        const items = [notifications, clipboard, search, media, caffeine]
+        const items = [notifications, clipboard, search, media, games, caffeine]
         for (let i = 0; i < items.length; ++i) {
             if (items[i].gridId === id) {
                 items[i].activate()
@@ -174,6 +174,13 @@ Row {
         icon: "play"
         label: "Media"
         onActivated: PanelState.toggleInline("media")
+    }
+    Tile72 {
+        id: games
+        gridId: "games"
+        icon: "gamepad-2"
+        label: "Games"
+        onActivated: PanelState.toggleInline("games")
     }
     Tile72 {
         id: caffeine

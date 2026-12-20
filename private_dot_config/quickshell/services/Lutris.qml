@@ -7,29 +7,12 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    property bool shown: false
     property var games: []
     property bool loading: false
     property string error: ""
 
     property string _stdout: ""
     property string _stderr: ""
-
-    function open() {
-        shown = true
-        refresh()
-    }
-
-    function close() {
-        shown = false
-    }
-
-    function toggle() {
-        if (shown)
-            close()
-        else
-            open()
-    }
 
     function refresh() {
         if (loading)
@@ -44,7 +27,6 @@ QtObject {
     function launch(id) {
         if (!Number.isInteger(id) || id <= 0)
             return
-        close()
         Quickshell.execDetached(["/home/marc/.local/bin/lutris-library", "--launch", String(id)])
     }
 

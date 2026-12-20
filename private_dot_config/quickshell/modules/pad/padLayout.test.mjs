@@ -25,9 +25,9 @@ for (const [w, h] of [[2560, 1440], [1920, 1080], [3840, 2160]]) {
     // rail: four squares exactly fill the cluster height
     assert.equal(L.rail.height, L.cluster.height)
     assert.equal(L.rail.width * 4 + 3 * 14, L.cluster.height)
-    // strip: 6 square tiles + 5 gaps (round 2: the 3-tile brightness
+    // strip: 7 square tiles + 6 gaps (r5 adds Games); (round 2: the 3-tile brightness
     // slider became a 1-tile card)
-    assert.equal(L.strip.width, 6 * m.stripTile + 5 * m.gap)
+    assert.equal(L.strip.width, 7 * m.stripTile + 6 * m.gap)
     // strip: under the cluster at the offset; centred on the composition
     // centre (asserted above), no longer on the cluster alone (r3)
     assert.equal(L.strip.y, L.cluster.y + L.cluster.height + 32)

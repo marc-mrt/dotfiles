@@ -10,7 +10,7 @@
 function compute(w, h, m) {
     const side = 2 * m.tileSide + m.gap
     const railW = (side - 3 * m.gap) / 4
-    const stripW = 6 * m.stripTile + 5 * m.gap   // 6 square tiles
+    const stripW = 7 * m.stripTile + 6 * m.gap   // 7 square tiles
     const compW = side + m.gap + railW
     const stackH = m.clockBlockH + m.clockGap + side + m.stripOffset + m.stripTile
     const x = (w - compW) / 2
