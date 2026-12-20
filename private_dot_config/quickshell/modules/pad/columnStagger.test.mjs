@@ -27,17 +27,13 @@ assert.ok(delays[0] > delays[n - 1], "first slot leaves last")
 for (let i = 1; i < n; i++)
   assert.ok(delays[i - 1] > delays[i], `reversed order at ${i}: ${delays}`)
 
-// Hard deadline: every return flight finishes before the scrim starts its
+// Hard deadline: every return flight finishes before the entries start their
 // exit fade, and the close hold keeps the pad mapped through both phases.
 assert.ok(ctx.ENTRY_HOLD_MS >= 100,
   "source pose survives long enough for the first captured frame")
-assert.ok(ctx.SCRIM_ENTRY_FADE_MS >= 80 && ctx.SCRIM_ENTRY_FADE_MS <= 120,
-  "scrim entry stays in the 80-120 ms review budget")
-assert.ok(ctx.SCRIM_ENTRY_FADE_MS <= ctx.ENTRY_HOLD_MS,
-  "originals are covered before the first copy moves")
 assert.equal(ctx.EXIT_SPAN_MS, 320)
-assert.equal(ctx.SCRIM_FADE_MS, 140)
-assert.ok(ctx.HOLD_MS >= ctx.EXIT_SPAN_MS + ctx.SCRIM_FADE_MS + 20)
+assert.equal(ctx.ENTRY_FADE_MS, 140)
+assert.ok(ctx.HOLD_MS >= ctx.EXIT_SPAN_MS + ctx.ENTRY_FADE_MS + 20)
 for (const count of [1, 2, 3, 4, 5, 8, 12, 30]) {
   const total = exitTotal(count)
   assert.ok(total <= ctx.EXIT_SPAN_MS,

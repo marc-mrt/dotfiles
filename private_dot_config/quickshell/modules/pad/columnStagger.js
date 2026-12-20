@@ -7,25 +7,24 @@
 // top-to-bottom. The cascade is capped so a busy workspace never leaves
 // slots still flying in half a second after the pad opened.
 //
-// Exit runs reversed (bottom slot leaves first) inside EXIT_SPAN_MS. Only
-// after every copy reaches its real rect does the scrim fade; Pad.qml keeps
-// the window mapped for HOLD_MS so the unmap cannot cut off either phase.
+// Exit runs reversed (bottom slot leaves first) inside EXIT_SPAN_MS. The real
+// windows return only then; the workspace entries fade while they reappear.
+// Pad.qml keeps the window mapped for HOLD_MS so unmap cuts off neither phase.
 
 // Matched the column's existing slide: 260 ms OutCubic.
 var SLIDE_MS = 260
 // How long one slot's exit slide lasts (same easing as the slide).
 var EXIT_SLIDE_MS = SLIDE_MS
-// The source pose holds while the scrim covers the originals completely.
+// Let the source pose register before the first copy moves.
 var ENTRY_HOLD_MS = 120
-var SCRIM_ENTRY_FADE_MS = 100
 // Maximum close time from the first return flight to the last copy landing.
 var EXIT_SPAN_MS = 320
-// The scrim starts fading only after the return-flight span.
-var SCRIM_FADE_MS = 140
-// Slack between the scrim disappearing and the unmap.
+// The workspace entries start fading only after the return-flight span.
+var ENTRY_FADE_MS = 140
+// Slack between the entry fade and the unmap.
 var MARGIN_MS = 20
-// The close hold in Pad.qml covers return flight, scrim fade and slack.
-var HOLD_MS = EXIT_SPAN_MS + SCRIM_FADE_MS + MARGIN_MS
+// The close hold covers return flight, entry fade and restore-command slack.
+var HOLD_MS = EXIT_SPAN_MS + ENTRY_FADE_MS + MARGIN_MS
 // Entry: delay added per slot index, capped at ENTRY_MAX_MS total skew.
 var ENTRY_STEP_MS = 40
 var ENTRY_MAX_MS = 240

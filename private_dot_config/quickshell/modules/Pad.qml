@@ -34,9 +34,9 @@ Item {
     property bool everActive: false
 
     // True through the grid exit, the copies' return flights and the final
-    // scrim fade; shell.qml keeps the window mapped until all have finished.
+    // entry fade; shell.qml keeps the window mapped until all have finished.
     readonly property bool fading: stage.opacity > 0 || columnHold.running
-        || desktopScrim.opacity > 0
+        || PadWindowOpacity.restoring
 
     Timer {
         id: columnHold
@@ -268,31 +268,6 @@ Item {
             const pos = source.mapToItem(root, 0, 0)
             pane.openFrom({ x: pos.x, y: pos.y, width: source.width, height: source.height },
                 id, source.label, source.icon)
-        }
-    }
-
-    // Covers the real windows while their live copies fly out. It stays
-    // fully dark through every return flight, then fades before the unmap.
-    // Deliberately no blur: the copies must register pixel-on with the real
-    // windows at both endpoints, and blurring the whole desktop would only
-    // soften that comparison and wash out the grid behind the cards.
-    Rectangle {
-        id: desktopScrim
-        anchors.fill: parent
-        color: "black"
-        opacity: PadState.shown ? 0.68 : 0
-        visible: opacity > 0
-        Behavior on opacity {
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: PadState.shown ? 0 : ColumnStagger.EXIT_SPAN_MS
-                }
-                NumberAnimation {
-                    duration: PadState.shown
-                        ? ColumnStagger.SCRIM_ENTRY_FADE_MS : ColumnStagger.SCRIM_FADE_MS
-                    easing.type: Easing.OutCubic
-                }
-            }
         }
     }
 
