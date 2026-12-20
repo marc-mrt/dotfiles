@@ -4,8 +4,8 @@ import "../../../config"
 import "../../../services"
 import "../../ui" as W
 
-// Tab content only — embedded inline under the Bluetooth chip in the pad
-// overview (see modules/pad/Overview.qml), chrome lives in its wrapper.
+// Tab content only — embedded inline in the pad panel
+// (see modules/pad/Pane.qml), chrome lives in its wrapper.
 //
 // Two pages (W.PageBar, shown while powered): "Devices" is glanceable
 // status — known devices, tap to connect/disconnect — and "Pair" lists

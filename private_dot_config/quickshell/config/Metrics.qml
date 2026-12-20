@@ -18,13 +18,13 @@ QtObject {
     readonly property int padWidth: 576
     // Search needs more room for a results list than a collapsed widget
     // tab does — grown instead of giving search its own separate view, so
-    // there's a single overview UI at all times (see Overview.qml).
+    // there's a single pad UI at all times (see modules/pad/Pane.qml).
     readonly property int padSearchWidth: 768
     readonly property real padTopFraction: 0.30
     // Ceiling for the whole card, as a fraction of screen height. Search
     // can return far more rows than fit, and the card used to just keep
     // growing past the bottom of the screen; past this the expanded tab
-    // scrolls its contents instead (modules/pad/Overview.qml). 0.55 leaves
+    // scrolls its contents instead (modules/pad/Pane.qml). 0.55 leaves
     // 15% of the screen below the card (top 0.30 + 0.55 = 0.85), so an
     // expanded list reaches further before it starts scrolling; was 0.35,
     // which scrolled early once the type scale grew.

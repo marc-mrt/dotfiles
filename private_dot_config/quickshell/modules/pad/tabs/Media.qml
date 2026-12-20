@@ -5,8 +5,8 @@ import "../../../config"
 import "../../../services"
 import "../../ui" as W
 
-// Tab content only — embedded inline under the Media chip in the pad
-// overview (see modules/pad/Overview.qml).
+// Tab content only — embedded inline in the pad panel
+// (see modules/pad/Pane.qml).
 //
 // Shows one player at a time. The playing one wins by default; a PageBar
 // appears only when several exist, and `picked` (a manual choice) overrides

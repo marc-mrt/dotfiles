@@ -5,8 +5,8 @@ import "../../../config"
 import "../../../services"
 import "../../ui" as W
 
-// Tab content only — embedded inline under the Volume chip in the pad
-// overview (see modules/pad/Overview.qml), chrome lives in its wrapper.
+// Tab content only — embedded inline in the pad panel
+// (see modules/pad/Pane.qml), chrome lives in its wrapper.
 // Header and master slider stay put; a PageBar switches the body between
 // Output, Input and Apps (per-application mixer).
 ColumnLayout {

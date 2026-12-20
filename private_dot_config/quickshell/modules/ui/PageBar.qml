@@ -16,7 +16,7 @@ Rectangle {
     property var model: []
     property int current: 0
 
-    // Keyboard cursor (modules/pad/Overview.qml): Left/Right step the page.
+    // Keyboard cursor (modules/pad/Pane.qml): Left/Right step the page.
     property bool selected: false
     function nudge(delta) {
         root.current = Math.max(0, Math.min(root.model.length - 1, root.current + delta))
