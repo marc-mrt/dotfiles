@@ -133,6 +133,12 @@ Item {
     }
 
     property string activeAddress: ""
+    // Keeps the entries (and other workspaces' copies) up through the
+    // return flights.
+    Timer {
+        id: exitHold
+        interval: ColumnStagger.EXIT_SPAN_MS
+    }
     // True once the copies cover the real windows; Pad.qml holds the grid
     // back until then so nothing of it shows before the windows move.
     property bool covered: false
@@ -188,6 +194,10 @@ Item {
             root.drained = false
             root.covered = false
             drainTimer.stop()
+            if (PadState.shown)
+                exitHold.stop()
+            else
+                exitHold.restart()
             settleTimer.stop()
             if (PadState.shown) {
                 // A snapshot equal to the last one would not reset the
@@ -275,21 +285,11 @@ Item {
                 // The entries are the list's own surface, not part of the
                 // grid's exit pop: they appear with the pad and fade only
                 // once the copies have flown back.
-                opacity: PadState.shown ? 1 : 0
+                // In with the grid once the copies cover the real windows,
+                // out in one frame after the return flights (no fade: blur
+                // regions are all-or-nothing).
+                opacity: (PadState.shown && root.covered) || exitHold.running ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity {
-                    SequentialAnimation {
-                        PauseAnimation {
-                            duration: PadState.shown
-                                ? 0 : ColumnStagger.EXIT_SPAN_MS
-                        }
-                        NumberAnimation {
-                            duration: PadState.shown
-                                ? 0 : ColumnStagger.ENTRY_FADE_MS
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                }
 
                 // The switcher's layout canvas: a faint inset field the
                 // copies land on, letterboxed to the workspace's window
@@ -393,21 +393,8 @@ Item {
                 // translucent fill: over the real window it read as a dark
                 // full-screen flash on open.
                 opacity: root.drained || !capture.hasContent ? 0
-                    : thumb.modelData.flies || PadState.shown ? 1 : 0
-                Behavior on opacity {
-                    enabled: !thumb.modelData.flies
-                    SequentialAnimation {
-                        PauseAnimation {
-                            duration: PadState.shown
-                                ? 0 : ColumnStagger.EXIT_SPAN_MS
-                        }
-                        NumberAnimation {
-                            duration: PadState.shown
-                                ? 0 : ColumnStagger.ENTRY_FADE_MS
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                }
+                    : thumb.modelData.flies || (PadState.shown && root.covered)
+                        || exitHold.running ? 1 : 0
 
                 Connections {
                     target: PadState
