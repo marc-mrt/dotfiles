@@ -16,7 +16,7 @@ const { entryDelay, exitDelay, exitTotal, mapClientRect, interpolateRect,
 assert.equal(entryDelay(0), 0)
 assert.ok(entryDelay(1) > entryDelay(0), "cascade grows with index")
 assert.equal(entryDelay(7), entryDelay(6), "cap: extra slots stop pushing later")
-assert.ok(entryDelay(99) <= 240 + entryDelay(5), "cap bounds the cascade")
+assert.ok(entryDelay(99) <= ctx.ENTRY_MAX_MS, "cap bounds the cascade")
 
 // Exit: reversed cascade (bottom slot leaves first), single slot immediate.
 assert.equal(exitDelay(0, 1), 0)
@@ -31,14 +31,15 @@ for (let i = 1; i < n; i++)
 // exit fade, and the close hold keeps the pad mapped through both phases.
 assert.ok(ctx.ENTRY_HOLD_MS >= 100,
   "source pose survives long enough for the first captured frame")
-assert.equal(ctx.EXIT_SPAN_MS, 320)
-assert.equal(ctx.ENTRY_FADE_MS, 140)
+// r6 (Marc): each direction 100 ms shorter than r4 (open 620, close 460).
+assert.equal(ctx.ENTRY_HOLD_MS + ctx.ENTRY_MAX_MS + ctx.SLIDE_MS, 520)
+assert.equal(ctx.EXIT_SPAN_MS + ctx.ENTRY_FADE_MS, 360)
 assert.ok(ctx.HOLD_MS >= ctx.EXIT_SPAN_MS + ctx.ENTRY_FADE_MS + 20)
 for (const count of [1, 2, 3, 4, 5, 8, 12, 30]) {
   const total = exitTotal(count)
   assert.ok(total <= ctx.EXIT_SPAN_MS,
     `count ${count}: total ${total} must fit the return-flight span`)
-  assert.ok(total >= 260, `count ${count}: total ${total} keeps the full slide`)
+  assert.ok(total >= ctx.SLIDE_MS, `count ${count}: total ${total} keeps the full slide`)
 }
 
 // Monotonic: more windows never make the exit slower than a smaller count.
