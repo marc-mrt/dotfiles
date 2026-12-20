@@ -359,7 +359,7 @@ Item {
                 color: Colors.tideLabel
                 font.family: "Inter"
                 font.pixelSize: Metrics.tideClock
-                font.weight: Font.Light
+                font.weight: Font.Bold   // r2: Inter Bold, as hyprlock
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -367,6 +367,12 @@ Item {
                 color: Colors.alpha(Colors.accent, 0.70)
                 font.family: "Inter"
                 font.pixelSize: Metrics.tideDate
+            }
+            // Workspace position under the clock (r2): dots 1-4, active in
+            // accent; picking one switches and closes the pad.
+            W.WorkspaceDots {
+                anchors.horizontalCenter: parent.horizontalCenter
+                onPicked: PadState.close()
             }
         }
 

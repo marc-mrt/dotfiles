@@ -40,7 +40,7 @@ Rectangle {
         : Colors.alpha(Colors.surface, 0.92)
     border.width: 1
     border.color: root.tide
-        ? Colors.alpha(Colors.accent, root.hot ? 0.40 : 0.14)
+        ? Colors.alpha(Colors.tideLabel, root.hot ? 0.40 : 0.14)   // r2: neutral border, not blue
         : root.accented
         ? Colors.accent
         : Colors.alpha(Colors.text, root.sunken ? 0.06 : 0.10)
