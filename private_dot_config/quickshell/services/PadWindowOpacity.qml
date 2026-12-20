@@ -44,17 +44,16 @@ QtObject {
         setOpacity(activeLook, "opacity_inactive", "1 override")
     }
 
-    function hideMonitor(clients, monitorId, callback) {
+    function hideMonitor(clients, monitorId) {
         restoreTimer.stop()
         restoring = false
         ++epoch
         const addresses = WindowOpacity.monitorAddresses(clients, monitorId)
         if (addresses.length === 0) {
             pendingHide = null
-            callback()
             return
         }
-        pendingHide = { epoch: epoch, addresses: addresses, callback: callback }
+        pendingHide = { epoch: epoch, addresses: addresses }
         beginHide()
     }
 
@@ -91,7 +90,6 @@ QtObject {
                 setOpacity(address, "no_anim", "1")
                 setWindowOpacity(address, [0, 0, 0], true)
             }
-            active.callback()
         }
         Qt.callLater(beginHide)
     }
