@@ -9,9 +9,12 @@ import "../../config"
 // reopens on the first page. It sits at the top of the Section that also
 // holds its pages.
 //
-// Selected segment is a light-grey tint with accent text, inset in a faint
-// track; the others stay subdued with no fill and gain a faint tint on hover.
-Rectangle {
+// Each segment is drawn in the panel's row language (modules/pad/TideRow):
+// 68px tall, radius 8, the row fills, and the selected page tints accent
+// with its border and accent text. With the keyboard cursor (selected)
+// every segment takes the border in full accent, so the focused control
+// stays visible the way the old bar outline did.
+Item {
     id: root
     property var model: []
     property int current: 0
@@ -21,43 +24,46 @@ Rectangle {
     function nudge(delta) {
         root.current = Math.max(0, Math.min(root.model.length - 1, root.current + delta))
     }
-    border.width: root.selected ? 1 : 0
-    border.color: Colors.accent
 
     Layout.fillWidth: true
-    implicitHeight: Metrics.fontSecondary + 12  // label plus 6px above and below
-    radius: Metrics.radiusControl + 2  // segment radius plus the 2px inset, so corners stay concentric
-    color: Colors.alpha(Colors.text, 0.05)
+    implicitHeight: 68
 
     Row {
         anchors.fill: parent
-        anchors.margins: 2
+        spacing: 10
         Repeater {
             model: root.model
             delegate: Rectangle {
+                id: seg
                 required property int index
                 required property string modelData
-                readonly property bool selected: index === root.current
+                readonly property bool active: index === root.current
 
-                width: (root.width - 4) / root.model.length
-                height: root.height - 4
-                radius: Metrics.radiusControl
-                color: Colors.alpha(Colors.text, selected ? 0.12 : (ma.containsMouse ? 0.07 : 0))
+                width: (root.width - 10 * (root.model.length - 1)) / root.model.length
+                height: parent.height
+                radius: 8
+                color: seg.active ? Colors.alpha(Colors.accent, 0.14)
+                    : segMa.containsMouse ? Colors.alpha(Colors.tideLabel, 0.08)
+                    : Colors.alpha(Colors.tideLabel, 0.04)
+                border.width: seg.active || root.selected ? 1 : 0
+                border.color: root.selected ? Colors.accent : Colors.alpha(Colors.accent, 0.45)
                 Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
 
                 Text {
                     anchors.centerIn: parent
-                    text: modelData
-                    color: selected ? Colors.accent : Colors.alpha(Colors.text, 0.7)
-                    font.pixelSize: Metrics.fontSecondary
+                    text: seg.modelData
+                    color: seg.active ? Colors.accent : Colors.tideLabel
+                    font.family: "Inter"
+                    font.pixelSize: 20
                     Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
                 }
 
                 MouseArea {
-                    id: ma
+                    id: segMa
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: root.current = index
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.current = seg.index
                 }
             }
         }
