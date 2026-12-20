@@ -13,7 +13,10 @@ Column {
         id: stat
         property string label
         property real pct: 0
-        readonly property bool warn: pct >= 60
+        // Value override for non-percent rows (e.g. "45 °C"); empty = "NN%".
+        property string value: ""
+        property bool bar: true
+        readonly property bool warn: bar && pct >= 60
         readonly property color tint: warn ? Colors.loadColor(pct) : Colors.accent
         spacing: 3
         anchors.right: parent.right
@@ -29,7 +32,7 @@ Column {
             }
             Text {
                 id: val
-                text: Math.round(stat.pct) + "%"
+                text: stat.value !== "" ? stat.value : Math.round(stat.pct) + "%"
                 color: stat.warn ? stat.tint : Colors.tideLabel
                 font.family: "Inter"
                 font.pixelSize: Metrics.tideStateLine
@@ -37,6 +40,7 @@ Column {
             }
         }
         Rectangle {
+            visible: stat.bar
             anchors.right: parent.right
             width: 40; height: 3; radius: 1.5
             color: Colors.alpha(Colors.tideLabel, 0.10)
@@ -51,4 +55,12 @@ Column {
     Stat { label: "CPU"; pct: SystemStats.cpuPercent }
     Stat { label: "RAM"; pct: SystemStats.ramPercent }
     Stat { label: "VRAM"; pct: SystemStats.vramPercent }
+    // r4 (Marc): temperature row under the readout, no bar; hidden when the
+    // sensor reads nothing (same guard the System panel's temp row uses).
+    Stat {
+        label: "TEMP"
+        value: Math.round(SystemStats.cpuTempC) + " °C"
+        bar: false
+        visible: SystemStats.cpuTempC > 0
+    }
 }

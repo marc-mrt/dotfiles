@@ -65,8 +65,13 @@ Row {
             anchors.verticalCenterOffset: -10
             name: tile.icon
             size: Metrics.tideStripIcon
-            color: !tile.isToggle || tile.toggledOn
-                ? Colors.accent : Colors.alpha(Colors.accent, 0.4)
+            // r4 (Marc): hover/activation turns the icon white, not accent;
+            // an on-toggle stays white, an off-toggle stays dimmed.
+            color: tile.hot ? Colors.tideLabel
+                : tile.isToggle && tile.toggledOn ? Colors.tideLabel
+                : !tile.isToggle ? Colors.accent
+                : Colors.alpha(Colors.accent, 0.4)
+            Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
         }
         Text {
             anchors.left: parent.left

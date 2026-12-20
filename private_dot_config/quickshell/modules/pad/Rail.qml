@@ -107,7 +107,11 @@ Column {
                 anchors.centerIn: parent
                 name: btn.modelData.icon
                 size: Metrics.tideRailIcon
-                color: btn.armed ? Colors.tideAmber : Colors.accent
+                // r4 (Marc): hover/activation turns the icon white, not
+                // accent; armed keeps its amber state cue.
+                color: btn.armed ? Colors.tideAmber
+                    : btn.hot ? Colors.tideLabel : Colors.accent
+                Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
             }
 
             // Draining ring: 3px amber circle, ~76px, that empties clockwise
