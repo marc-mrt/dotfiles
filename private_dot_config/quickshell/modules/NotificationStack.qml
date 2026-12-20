@@ -255,6 +255,10 @@ ColumnLayout {
                     cardMa.dragging = false
                 }
                 onPositionChanged: mouse => {
+                    // hoverEnabled (for the hot state) fires this on plain
+                    // hover too; only a held button drags.
+                    if (!cardMa.pressed)
+                        return
                     // mouse.x is local to this MouseArea, which rides on
                     // the card via slideOffset — reading it raw feeds the
                     // offset back into itself, and the card staggered
