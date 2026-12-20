@@ -202,8 +202,9 @@ Item {
             else {
                 // Hand focus back now, so the window is already active (no
                 // inactive dim or alpha) when it reappears under its copy.
+                // No warp: closing the pad must not move the cursor.
                 if (root.activeAddress !== "")
-                    Hypr.focusWindow(root.activeAddress)
+                    Hypr.focusWindowNoWarp(root.activeAddress)
                 PadWindowOpacity.restoreAfter(ColumnStagger.EXIT_SPAN_MS)
             }
         }

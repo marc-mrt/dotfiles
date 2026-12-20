@@ -42,6 +42,19 @@ QtObject {
         Hyprland.dispatch('hl.dsp.focus({ window = "address:0x' + bare + '" })')
     }
 
+    // Same focus move, but the cursor stays where it is: a focus dispatch
+    // warps to the window centre. cursor:no_warps is raised only for this
+    // one dispatch, then put back to whatever it was.
+    function focusWindowNoWarp(address) {
+        const bare = root.bareAddress(address)
+        if (bare.length === 0)
+            return
+        Hyprland.dispatch('function() local w = hl.get_config("cursor:no_warps"); '
+            + 'hl.config({ cursor = { no_warps = true } }); '
+            + 'hl.dispatch(hl.dsp.focus({ window = "address:0x' + bare + '" })); '
+            + 'hl.config({ cursor = { no_warps = w } }) end')
+    }
+
     // Switch to a workspace by numeric id. Same Lua-form reason as above:
     // the flat "workspace 2" dispatch is a parse error here. The id is
     // coerced to an integer so nothing but a number reaches the Lua string.
