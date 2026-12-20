@@ -9,23 +9,25 @@ QtObject {
     readonly property color base: palette.base ?? "#1a1b26"
     readonly property color surface: palette.surface ?? "#24283b"
     readonly property color text: palette.text ?? "#c0caf5"
-    readonly property color accent: palette.accent ?? "#7aa2f7"
+    // r2 pad decision (Marc, 2026-12-20): carbonfox blue accent. Overrides
+    // the scheme's teal; revisit if the generated scheme itself moves.
+    readonly property color accent: "#78a9ff"
     // Same red loadColor() escalates to under real pressure — shared here
     // under a semantic name for anything destructive (disconnect, forget,
     // remove) rather than load-related.
     readonly property color destructive: palette.destructive ?? "#f7768e"
 
-    // Tide look (modules/ui/Card.qml `tide`). Only the spec's named literals
-    // the scheme has no role for: label / secondary text, amber, and the
-    // blue-black glass gradient stops. Accent, borders and tints derive
-    // from the scheme's accent at the call sites.
-    readonly property color tideLabel: "#e6f1f3"
-    readonly property color tideSecondary: "#8fb3b8"
+    // Card look (modules/ui/Card.qml `tide`): opaque pure black fill —
+    // r2 decision (Marc, 2026-12-20) replaced the blue-tinted Tide glass;
+    // blur shows only at the card edges. Hot is a faint neutral lift so
+    // hover still reads. Amber is unchanged.
+    readonly property color tideLabel: "#f2f4f8"
+    readonly property color tideSecondary: "#8b949e"
     readonly property color tideAmber: "#e0a458"
-    readonly property color tideFillTop: Qt.rgba(24 / 255, 40 / 255, 54 / 255, 0.80)
-    readonly property color tideFillBottom: Qt.rgba(10 / 255, 18 / 255, 26 / 255, 0.82)
-    readonly property color tideFillTopHot: Qt.rgba(30 / 255, 50 / 255, 66 / 255, 0.86)
-    readonly property color tideFillBottomHot: Qt.rgba(14 / 255, 24 / 255, 34 / 255, 0.88)
+    readonly property color tideFillTop: "#000000"
+    readonly property color tideFillBottom: "#000000"
+    readonly property color tideFillTopHot: "#0a0a0a"
+    readonly property color tideFillBottomHot: "#0a0a0a"
 
     function alpha(color, a) {
         return Qt.rgba(color.r, color.g, color.b, a)
