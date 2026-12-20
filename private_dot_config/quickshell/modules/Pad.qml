@@ -55,8 +55,9 @@ Item {
     property alias searchItem: searchCard
     property alias windowItems: windowColumn.thumbnailCards
     property alias trayItems: trayRow.trayCircles
-    // Tray circles are not cards in the blur spec. Fading stage cards drop
-    // their regions immediately; opaque thumbnails keep blur through exit.
+    // Tray circles are Cards since r3 but stay out of the blur spec.
+    // Fading stage cards drop their regions immediately; opaque thumbnails
+    // keep blur through exit.
     readonly property var blurCards: {
         const grid = PadState.shown && cluster.opacity === 1
             && rail.opacity === 1 && strip.opacity === 1
@@ -526,8 +527,10 @@ Item {
     }
     PadViews.TrayRow {
         id: trayRow
-        x: 16
-        y: 16
+        // r3 (Marc): tray lives at the bottom-left now, top-left before.
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: 16
         z: 100
     }
 
@@ -538,3 +541,4 @@ Item {
         function onSelectionHeightChanged() { root.revealSearchSelection() }
     }
 }
+

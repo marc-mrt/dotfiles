@@ -33,6 +33,14 @@ Rectangle {
     // Extra tint over the tide fill (toggle on / armed); transparent = none.
     property color tint: "transparent"
 
+    // r3 (Marc): every pad surface — tiles, rail, strip, thumbnails, tray,
+    // pane, search — shares ONE border, this one. Other components bind to
+    // these tokens instead of writing another alpha copy; `hot` is the only
+    // variation (state cues like armed amber and toggle-on accent remain
+    // their own overrides on top of these).
+    readonly property color tideBorder: Colors.alpha(Colors.tideLabel, 0.14)
+    readonly property color tideBorderHot: Colors.alpha(Colors.tideLabel, 0.40)
+
     radius: root.tide ? Metrics.tideRadiusTile
         : root.sunken ? Metrics.radiusSection : Metrics.radiusCard
     color: root.tide ? "transparent" : root.sunken
@@ -40,7 +48,7 @@ Rectangle {
         : Colors.alpha(Colors.surface, 0.92)
     border.width: 1
     border.color: root.tide
-        ? Colors.alpha(Colors.tideLabel, root.hot ? 0.40 : 0.14)   // r2: neutral border, not blue
+        ? (root.hot ? root.tideBorderHot : root.tideBorder)
         : root.accented
         ? Colors.accent
         : Colors.alpha(Colors.text, root.sunken ? 0.06 : 0.10)

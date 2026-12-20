@@ -98,8 +98,10 @@ Column {
             // Armed look per spec: amber tint over the glass fill, amber
             // border, amber icon (spec token list "armed").
             tint: armed ? Colors.alpha(Colors.tideAmber, 0.22) : "transparent"
+            // r3: base border comes from Card's shared tokens (one border
+            // for every pad surface); armed keeps its amber state cue.
             border.color: armed ? Colors.alpha(Colors.tideAmber, 0.55)
-                : Colors.alpha(Colors.accent, hot ? 0.40 : 0.14)
+                : (hot ? btn.tideBorderHot : btn.tideBorder)
 
             W.Icon {
                 anchors.centerIn: parent
