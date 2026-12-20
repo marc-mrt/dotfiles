@@ -272,7 +272,8 @@ W.Card {
                     : pane.panelId === "volume" ? soundComp
                     : pane.panelId === "system" ? systemComp
                     : pane.panelId === "clipboard" ? clipboardComp
-                    : pane.panelId === "media" ? mediaComp : null
+                    : pane.panelId === "media" ? mediaComp
+                    : pane.panelId === "search" ? searchComp : null
             }
         }
     }
@@ -349,4 +350,10 @@ W.Card {
     Component { id: systemComp; SystemMetrics {} }
     Component { id: clipboardComp; Tabs.Clipboard {} }
     Component { id: mediaComp; Tabs.Media {} }
+    Component { id: searchComp; Search {} }
+
+    // The search view while a search morph is up. Pad.qml routes Up/Down/
+    // Enter here while "search" is open (the body owns the selection
+    // index, so it must not go through this pane's duck-typed nav walk).
+    readonly property var searchBody: pane.panelId === "search" ? bodyLoader.item : null
 }

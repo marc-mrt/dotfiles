@@ -46,7 +46,7 @@ Item {
     // Live card targets for shell.qml's blur regions. `card` remains the
     // always-live cluster target used by unit 1; the other arrays contain
     // actual card Items (including the hidden brightness card when absent),
-    // and paneItem/searchItem remain live while their overlays are hidden.
+    // and paneItem remains live while the pane is hidden.
     property alias card: cluster
     readonly property var tiles: tileRepeater.count === 4
         ? [tileRepeater.itemAt(0), tileRepeater.itemAt(1),
@@ -54,7 +54,6 @@ Item {
     property alias railItems: rail.cards
     property alias stripItems: strip.cards
     property alias paneItem: pane
-    property alias searchItem: searchCard
     property alias windowItems: windowColumn.thumbnailCards
     property alias trayItems: trayRow.trayCircles
     // Tray circles are Cards since r3 but stay out of the blur spec.
@@ -64,9 +63,9 @@ Item {
         const grid = PadState.shown && cluster.opacity === 1
             && rail.opacity === 1 && strip.opacity === 1
             ? root.tiles.concat(root.railItems, root.stripItems) : []
+        // The pane hosts every panel, search included (r3-V3b): one region
+        // tracks the morphing card.
         const overlays = PadState.shown ? [root.paneItem] : []
-        if (PanelState.inlineOpen === "search")
-            overlays.push(root.searchItem)
         return grid.concat(overlays, root.windowItems)
             .filter(item => item && item.visible)
     }
@@ -124,8 +123,13 @@ Item {
 
     function moveSelection(delta) {
         if (PanelState.inlineOpen === "search") {
-            if (searchLoader.item)
-                searchLoader.item.moveSelection(delta)
+            // The search view lives in the pane's body; it owns its own
+            // selection index, so route around pane.moveSelection's
+            // duck-typed nav walk (Enter must activate the row Search
+            // highlighted, not the row the walk would pick).
+            const view = pane.searchBody
+            if (view)
+                view.moveSelection(delta)
         } else if (PanelState.inlineOpen !== "") {
             pane.moveSelection(delta)
         } else {
@@ -151,8 +155,9 @@ Item {
 
     function activateSelected() {
         if (PanelState.inlineOpen === "search") {
-            if (searchLoader.item)
-                searchLoader.item.activateSelected()
+            const view = pane.searchBody
+            if (view)
+                view.activateSelected()
         } else if (PanelState.inlineOpen !== "") {
             pane.activateSelected()
         } else {
@@ -168,18 +173,6 @@ Item {
             PanelState.close()
         else
             PadState.close()
-    }
-
-    function revealSearchSelection() {
-        const view = searchLoader.item
-        if (!view || !searchFlick.interactive)
-            return
-        const top = view.selectionY
-        const bottom = top + view.selectionHeight
-        if (top < searchFlick.contentY)
-            searchFlick.contentY = top
-        else if (bottom > searchFlick.contentY + searchFlick.height)
-            searchFlick.contentY = bottom - searchFlick.height
     }
 
     // State line per tile (index = Repeater order: Bluetooth, Network, Sound, System).
@@ -248,8 +241,10 @@ Item {
     }
 
     // inlineOpen is the single source of truth for which panel is open,
-    // including "search" — whenever it moves away from "search", drop the
-    // leftover query too so resuming typing later starts fresh.
+    // "search" included — every id resolves to its grid card (the strip's
+    // Search tile for "search", r3-V3b) and morphs the pane. Whenever it
+    // moves away from "search", drop the leftover query too so resuming
+    // typing later starts fresh.
     Connections {
         target: PanelState
         function onInlineOpenChanged() {
@@ -261,10 +256,6 @@ Item {
             root.focusedId = ""
             if (id === "") {
                 pane.close()
-                return
-            }
-            if (id === "search") {
-                pane.reset()
                 return
             }
             const source = root.sourceItem(id)
@@ -311,7 +302,8 @@ Item {
     }
 
     // Always focused while the pad is shown, so Escape works from any
-    // view. Typing always means "search": it opens the search card.
+    // view. Typing always means "search": it morphs the strip's Search
+    // tile into the pane.
     TextInput {
         id: keyCatcher
         visible: false
@@ -485,66 +477,10 @@ Item {
             id: pane
             panelRect: root.layout.panel
         }
-
-        // Search is a separate centred card, never a morphing pane. The
-        // scrim dims the whole grid and a click outside returns to it.
-        Item {
-            id: searchOverlay
-            anchors.fill: parent
-            z: 60
-            property bool open: PanelState.inlineOpen === "search"
-            visible: open || opacity > 0
-            opacity: open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, 0.45)
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: PanelState.close()
-            }
-
-            W.Card {
-                id: searchCard
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.24
-                width: Metrics.padSearchWidth
-                height: 440
-                visible: searchOverlay.visible
-                tide: true
-                radius: Metrics.tideRadiusPanel
-                scale: searchOverlay.open ? 1 : 0.96
-                transformOrigin: Item.Center
-                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-
-                MouseArea { anchors.fill: parent }
-
-                Flickable {
-                    id: searchFlick
-                    anchors.fill: parent
-                    anchors.margins: 24
-                    clip: true
-                    contentWidth: width
-                    contentHeight: searchLoader.height
-                    boundsBehavior: Flickable.StopAtBounds
-                    interactive: contentHeight > height
-
-                    Loader {
-                        id: searchLoader
-                        width: searchFlick.width
-                        height: item ? item.implicitHeight : 0
-                        active: searchOverlay.open
-                        sourceComponent: PadViews.Search {}
-                    }
-                }
-            }
-        }
     }
 
     // Outside stage: live copies keep flying after the grid's short exit
-    // fade, and the tray remains above both the pane and search scrim.
+    // fade, and the tray remains above the pane.
     PadViews.WindowColumn {
         id: windowColumn
         anchors.fill: parent
@@ -558,13 +494,6 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: 16
         z: 100
-    }
-
-    Connections {
-        target: searchLoader.item
-        ignoreUnknownSignals: true
-        function onSelectionYChanged() { root.revealSearchSelection() }
-        function onSelectionHeightChanged() { root.revealSearchSelection() }
     }
 }
 

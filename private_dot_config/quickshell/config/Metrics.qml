@@ -16,10 +16,6 @@ QtObject {
 
     // Pad — floating card, positioned by modules/Pad.qml.
     readonly property int padWidth: 576
-    // Search needs more room for a results list than a collapsed widget
-    // tab does — grown instead of giving search its own separate view, so
-    // there's a single pad UI at all times (see modules/pad/Pane.qml).
-    readonly property int padSearchWidth: 768
     readonly property real padTopFraction: 0.30
     // Ceiling for the whole card, as a fraction of screen height. Search
     // can return far more rows than fit, and the card used to just keep
