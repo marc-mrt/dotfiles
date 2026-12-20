@@ -5,9 +5,13 @@ import Quickshell.Wayland
 import "../../config"
 import "../../services"
 import "../ui" as W
+import "columnStagger.js" as ColumnStagger
 
 // Live windows on the current workspace, in the switcher's reading order.
 // This stays inside padWin so it cannot introduce a second focus target.
+// The whole column never moves: each slot slides in on open (staggered,
+// top first) and slides out shrunk on close, within Pad.qml's close hold
+// (timing in columnStagger.js).
 Item {
     id: root
 
@@ -69,12 +73,10 @@ Item {
 
     Item {
         id: carrier
+        // The carrier itself is static; all motion is per slot below, so a
+        // slot's blur region tracks the item it actually animates (U5).
         width: root.width
         height: root.height
-        x: PadState.shown ? 0 : -(root.width + 24)
-        Behavior on x {
-            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-        }
 
         Column {
             y: Math.round((root.height - height) / 2)
@@ -88,11 +90,67 @@ Item {
                 W.Card {
                     id: thumb
                     required property var modelData
+                    required property int index
                     width: Metrics.tideThumbWidth
                     height: Metrics.tideThumbHeight
                     tide: true
                     hot: ma.containsMouse || ma.pressed
                     clip: true
+                    // Exit shrink pulls the slot into its left edge, the
+                    // direction it is already travelling.
+                    transformOrigin: Item.Left
+
+                    // The Column owns x/y, so the slide lives in a
+                    // transform: layout stays put, blur region follows the
+                    // mapped geometry all the same.
+                    transform: Translate { id: slide; x: -(thumb.width + 24) }
+
+                    readonly property int inDelay: ColumnStagger.entryDelay(thumb.index)
+                    readonly property int outDelay: ColumnStagger.exitDelay(
+                        thumb.index, root.windows.length)
+
+                    // Delegates are (re)created when the client list lands
+                    // right after the pad opens, so creation is the entry
+                    // trigger.
+                    Component.onCompleted: slideIn.restart()
+
+                    Connections {
+                        target: PadState
+                        function onShownChanged() {
+                            if (!PadState.shown) {
+                                slideIn.stop()
+                                slideOut.restart()
+                            }
+                        }
+                    }
+
+                    SequentialAnimation {
+                        id: slideIn
+                        PauseAnimation { duration: thumb.inDelay }
+                        NumberAnimation {
+                            target: slide; property: "x"; to: 0
+                            duration: ColumnStagger.SLIDE_MS
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    SequentialAnimation {
+                        id: slideOut
+                        PauseAnimation { duration: thumb.outDelay }
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: slide; property: "x"
+                                to: -(thumb.width + 24)
+                                duration: ColumnStagger.EXIT_SLIDE_MS
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                target: thumb; property: "scale"; to: 0.85
+                                duration: ColumnStagger.EXIT_SLIDE_MS
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                    }
 
                     ScreencopyView {
                         anchors.fill: parent
