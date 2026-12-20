@@ -1,21 +1,29 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Widgets
 import "../../config"
 import "../../services"
 import "../ui" as W
 import "columnStagger.js" as ColumnStagger
 
-// Live copies of the current workspace's real windows. Each copy starts
-// exactly over its source rect, then flies into the switcher's reading-order
-// column. Closing reverses the same flight; the real windows never move.
-// This stays inside padWin so it cannot introduce a second focus target.
+// Vertical workspace list styled like the SUPER+Tab switcher
+// (services/SwitcherState.qml + modules/WindowSwitcher.qml): one card per
+// workspace that has windows — plus the focused one, so the accent never
+// disappears — each holding that workspace's windows drawn to scale at
+// their real tiled positions, the active workspace marked in accent.
+// Clicking an entry switches workspace; clicking a window copy focuses it.
+//
+// The r3 fly-in is kept: each copy starts exactly over its source rect,
+// flies into its slot in the list, and closing reverses the same flight;
+// the real windows never move. This stays inside padWin so it cannot
+// introduce a second focus target.
 Item {
     id: root
 
     property string screenName: ""
-    property var windows: []
     property var clients: []
     property var monitors: []
     property bool clientsReady: false
@@ -26,15 +34,40 @@ Item {
         const named = monitors.find(m => m.name === root.screenName)
         return named || monitors.find(m => m.focused) || { x: 0, y: 0 }
     }
+    // All workspace groups from the switcher's grouping — the full list,
+    // not just the focused workspace's windows (r4).
+    property var groups: []
+    // Geometry plan for entries and copies. Pure tested JS owns all
+    // coordinates (same split as the flight interpolation below); QML only
+    // renders it.
+    readonly property var plan: ColumnStagger.planList(
+        root.groups, root.workspaceId, root.targetMonitor, {
+            x: 12,
+            entryWidth: Metrics.tideThumbWidth,
+            cardPad: Metrics.switcherPadding,
+            captionGap: Metrics.tideWsCaptionGap,
+            captionH: Metrics.tideWsCaptionH,
+            canvasMaxH: Metrics.tideWsCanvasMaxH,
+            entryGap: Metrics.tideGap,
+            containerH: root.height,
+            tileGap: Metrics.switcherTileGap
+        })
+    readonly property var entries: plan.entries
+    readonly property var copies: plan.copies
+    readonly property var entryCards: {
+        const cards = []
+        for (let i = 0; i < entryRepeater.count; ++i)
+            cards.push(entryRepeater.itemAt(i))
+        return cards
+    }
     readonly property var thumbnailCards: {
         const cards = []
-        for (let i = 0; i < thumbRepeater.count; ++i)
-            cards.push(thumbRepeater.itemAt(i))
+        for (let i = 0; i < copyRepeater.count; ++i)
+            cards.push(copyRepeater.itemAt(i))
         return cards
     }
 
     function refresh() {
-        root.windows = []
         root.clientsReady = false
         root.monitorsReady = false
         listProc.running = true
@@ -47,18 +80,23 @@ Item {
         // A process can land after a fast close. Do not start an entry flight
         // into a pad that is already returning to the desktop.
         if (!PadState.shown) {
-            root.windows = []
+            root.groups = []
             return
         }
-        // Same filter and stable reading order as the switcher; its
-        // selection/visibility state deliberately stays untouched.
-        const groups = SwitcherState._buildGroups(root.clients)
-        const group = groups.find(g => g.wsId === root.workspaceId)
-        root.windows = group ? group.windows : []
+        // Same grouping, filter and stable reading order as the switcher;
+        // its selection/visibility state deliberately stays untouched.
+        root.groups = SwitcherState._buildGroups(root.clients)
     }
 
     function activate(address) {
         Hypr.focusWindow(address)
+        PadState.close()
+    }
+
+    // Clicking an entry's empty space: switch workspace and close, like the
+    // old dots under the clock did.
+    function pickWorkspace(wsId) {
+        Hypr.focusWorkspace(wsId)
         PadState.close()
     }
 
@@ -114,28 +152,107 @@ Item {
         id: carrier
         anchors.fill: parent
 
+        // Entry cards first: the copies must paint above them.
         Repeater {
-            id: thumbRepeater
-            model: root.windows
+            id: entryRepeater
+            model: root.entries
+
+            W.Card {
+                id: entry
+                required property var modelData
+
+                x: entry.modelData.x
+                y: entry.modelData.y
+                width: entry.modelData.width
+                height: entry.modelData.height
+                tide: true
+                hot: ma.containsMouse || ma.pressed
+
+                // The entries are the list's own surface, not part of the
+                // grid's exit pop: they appear with the pad and fade out in
+                // step with the desktop scrim once the copies have flown
+                // back (same pause, same fade).
+                opacity: PadState.shown ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity {
+                    SequentialAnimation {
+                        PauseAnimation {
+                            duration: PadState.shown
+                                ? 0 : ColumnStagger.EXIT_SPAN_MS
+                        }
+                        NumberAnimation {
+                            duration: PadState.shown
+                                ? 0 : ColumnStagger.SCRIM_FADE_MS
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                // The switcher's layout canvas: a faint inset field the
+                // copies land on, letterboxed to the workspace's window
+                // bounds.
+                Rectangle {
+                    x: entry.modelData.canvasX - entry.x
+                    y: entry.modelData.canvasY - entry.y
+                    width: entry.modelData.canvasW
+                    height: entry.modelData.canvasH
+                    radius: Metrics.radiusControl
+                    color: Colors.alpha(Colors.text, 0.04)
+                }
+
+                Text {
+                    x: Metrics.switcherPadding
+                    y: entry.modelData.canvasY - entry.y
+                        + entry.modelData.canvasH + Metrics.tideWsCaptionGap
+                    width: parent.width - 2 * Metrics.switcherPadding
+                    height: Metrics.tideWsCaptionH
+                    verticalAlignment: Text.AlignVCenter
+                    text: "Workspace " + entry.modelData.wsId
+                    color: entry.modelData.active ? Colors.accent
+                        : Colors.tideSecondary
+                    font.family: "Inter"
+                    font.pixelSize: Metrics.tideLabelSmall
+                }
+
+                // Accent mark for the active workspace, drawn as an overlay
+                // above the card fill (the same pattern as the copies'
+                // borders, and the switcher's selected tile).
+                Rectangle {
+                    anchors.fill: parent
+                    radius: entry.radius
+                    color: "transparent"
+                    border.width: entry.modelData.active ? 2 : 1
+                    border.color: entry.modelData.active ? Colors.accent
+                        : (entry.hot ? entry.tideBorderHot : entry.tideBorder)
+                    Behavior on border.color {
+                        ColorAnimation { duration: Metrics.durationFast }
+                    }
+                }
+
+                MouseArea {
+                    id: ma
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.pickWorkspace(entry.modelData.wsId)
+                }
+            }
+        }
+
+        Repeater {
+            id: copyRepeater
+            model: root.copies
 
             W.Card {
                 id: thumb
                 required property var modelData
                 required property int index
 
-                readonly property var sourceRect: ColumnStagger.mapClientRect(
-                    thumb.modelData, root.targetMonitor)
-                readonly property var targetRect: {
-                    const count = root.windows.length
-                    const stackHeight = count * Metrics.tideThumbHeight
-                        + Math.max(0, count - 1) * Metrics.tideGap
-                    return Qt.rect(12,
-                        (root.height - stackHeight) / 2
-                            + thumb.index * (Metrics.tideThumbHeight + Metrics.tideGap),
-                        Metrics.tideThumbWidth, Metrics.tideThumbHeight)
-                }
-                // 0 is the real window rect, 1 is the column slot. QML eases
-                // this value; tested JS owns all coordinate interpolation.
+                readonly property var sourceRect: thumb.modelData.sourceRect
+                readonly property var targetRect: thumb.modelData.slot
+                // 0 is the real window rect, 1 is its slot in the workspace
+                // entry. QML eases this value; tested JS owns all coordinate
+                // interpolation.
                 property real flight: 0
                 readonly property var flightRect: ColumnStagger.interpolateRect(
                     thumb.sourceRect, thumb.targetRect, thumb.flight)
@@ -149,7 +266,7 @@ Item {
 
                 readonly property int inDelay: ColumnStagger.entryDelay(thumb.index)
                 readonly property int outDelay: ColumnStagger.exitDelay(
-                    thumb.index, root.windows.length)
+                    thumb.index, root.copies.length)
 
                 // Creation is the entry trigger because delegates appear when
                 // the asynchronous hyprctl snapshot lands after the pad opens.
@@ -190,27 +307,41 @@ Item {
                 ScreencopyView {
                     anchors.fill: parent
                     live: true
-                    captureSource: Hypr.waylandHandle(thumb.modelData.address)
+                    captureSource: Hypr.waylandHandle(
+                        thumb.modelData.client.address)
                 }
 
+                // Switcher-style footer: icon + title, only when the slot is
+                // tall enough to read it (the switcher uses the same guard).
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: 40
+                    height: Metrics.switcherFooterHeight
+                    visible: thumb.height > height * 1.5
                     color: Qt.rgba(0, 0, 0, 0.55)
                     opacity: thumb.flight
 
-                    Text {
+                    RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        verticalAlignment: Text.AlignVCenter
-                        text: thumb.modelData.title || "Window"
-                        color: Colors.tideLabel
-                        font.family: "Inter"
-                        font.pixelSize: Metrics.tideLabelSmall
-                        elide: Text.ElideRight
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
+                        spacing: 6
+
+                        IconImage {
+                            Layout.preferredWidth: 19
+                            Layout.preferredHeight: 19
+                            source: Hypr.iconForClass(
+                                thumb.modelData.client.class || "")
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: thumb.modelData.client.title || "Window"
+                            color: Colors.tideLabel
+                            font.family: "Inter"
+                            font.pixelSize: Metrics.tideLabelSmall
+                            elide: Text.ElideRight
+                        }
                     }
                 }
 
@@ -229,7 +360,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.activate(thumb.modelData.address)
+                    onClicked: root.activate(thumb.modelData.client.address)
                 }
             }
         }

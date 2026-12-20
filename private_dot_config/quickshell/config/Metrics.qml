@@ -120,4 +120,12 @@ QtObject {
     readonly property int tideTilePadding: 22
     readonly property int tideRadiusTile: 10
     readonly property int tideRadiusPanel: 12
+
+    // Workspace list (r4): the pad's window column is a vertical stack of
+    // switcher-style workspace cards — each entry letterboxes its
+    // workspace's window bounds into a canvas at most tideWsCanvasMaxH
+    // tall, with a caption row below.
+    readonly property int tideWsCanvasMaxH: 150
+    readonly property int tideWsCaptionH: 22
+    readonly property int tideWsCaptionGap: 6
 }
