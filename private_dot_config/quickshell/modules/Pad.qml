@@ -32,9 +32,14 @@ Item {
     // state on open and immediately close itself again.
     property bool everActive: false
 
-    // True from the first frame of the open pop until the exit fade has
-    // finished; shell.qml keeps the window mapped for exactly that long.
-    readonly property bool fading: stage.opacity > 0
+    // True through the exit fade and the window column's 260 ms slide-out;
+    // shell.qml keeps the window mapped until both have finished.
+    readonly property bool fading: stage.opacity > 0 || columnHold.running
+
+    Timer {
+        id: columnHold
+        interval: 340
+    }
 
     // Live card targets for shell.qml's blur regions. `card` remains the
     // always-live cluster target used by unit 1; the other arrays contain
@@ -48,6 +53,8 @@ Item {
     property alias stripItems: strip.cards
     property alias paneItem: pane
     property alias searchItem: searchCard
+    property alias windowItems: windowColumn.thumbnailCards
+    property alias trayItems: trayRow.trayCircles
 
     // Grid geometry, computed from the screen. rail/strip are exposed for
     // the units that draw them.
@@ -212,9 +219,11 @@ Item {
         target: PadState
         function onShownChanged() {
             if (!PadState.shown) {
+                columnHold.restart()
                 root.everActive = false
                 Notifications.clearSelection()
             } else {
+                columnHold.stop()
                 root.reset()
                 // Reopened mid-fade the window never lost focus, so there
                 // is no activation edge left to set this.
@@ -486,6 +495,22 @@ Item {
                 }
             }
         }
+    }
+
+    // Outside stage: the column keeps sliding after the grid's short exit
+    // fade, and the tray remains above both the pane and search scrim.
+    PadViews.WindowColumn {
+        id: windowColumn
+        x: 12
+        width: Metrics.tideThumbWidth
+        height: root.height
+        z: 80
+    }
+    PadViews.TrayRow {
+        id: trayRow
+        x: 16
+        y: 16
+        z: 100
     }
 
     Connections {
