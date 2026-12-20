@@ -97,13 +97,6 @@ Item {
         // Same grouping, filter and stable reading order as the switcher;
         // its selection/visibility state deliberately stays untouched.
         root.groups = SwitcherState._buildGroups(root.clients)
-        // Only the first snapshot after opening flies; later refreshes
-        // (a workspace appearing, a focus change) rebuild the delegates,
-        // which must then sit in their slots instead of flying again.
-        if (!root.flown) {
-            root.flown = true
-            settleTimer.restart()
-        }
         // Hide only once the copies show their first captured frame:
         // hiding first left a frame or two of bare wallpaper.
         hideGate.tries = 0
@@ -127,17 +120,19 @@ Item {
                     || !cards.every(c => c && c.ready)))
                 return
             stop()
+            // Phase 1 of the open: the copies fly now, the grid after them.
             root.covered = true
+            settleTimer.restart()
             PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id)
         }
     }
 
     property string activeAddress: ""
-    // Keeps the entries (and other workspaces' copies) up through the
-    // return flights.
+    // Keeps the entries (and other workspaces' copies) up while the grid
+    // fades out; they then fade with the return flights.
     Timer {
         id: exitHold
-        interval: ColumnStagger.EXIT_SPAN_MS
+        interval: ColumnStagger.FADE_MS
     }
     // True once the copies cover the real windows; Pad.qml holds the grid
     // back until then so nothing of it shows before the windows move.
@@ -161,14 +156,13 @@ Item {
         onTriggered: root.drained = !PadState.shown
     }
 
-    // True once the open flight is over: new delegates start in their slot.
-    property bool flown: false
+    // True once the open flight is over: new delegates start in their
+    // slot, and Pad.qml fades the grid in.
     property bool settled: false
 
     Timer {
         id: settleTimer
-        interval: ColumnStagger.ENTRY_HOLD_MS + ColumnStagger.ENTRY_MAX_MS
-            + ColumnStagger.SLIDE_MS
+        interval: ColumnStagger.SLIDE_MS
         onTriggered: root.settled = true
     }
 
@@ -189,7 +183,6 @@ Item {
     Connections {
         target: PadState
         function onShownChanged() {
-            root.flown = false
             root.settled = false
             root.drained = false
             root.covered = false
@@ -282,14 +275,12 @@ Item {
                 tide: true
                 hot: ma.containsMouse || ma.pressed
 
-                // The entries are the list's own surface, not part of the
-                // grid's exit pop: they appear with the pad and fade only
-                // once the copies have flown back.
-                // In with the grid once the copies cover the real windows,
-                // out in one frame after the return flights (no fade: blur
-                // regions are all-or-nothing).
+                // Fades in with the flights in, out with the flights back.
                 opacity: (PadState.shown && root.covered) || exitHold.running ? 1 : 0
                 visible: opacity > 0
+                Behavior on opacity {
+                    NumberAnimation { duration: ColumnStagger.SLIDE_MS }
+                }
 
                 // The switcher's layout canvas: a faint inset field the
                 // copies land on, letterboxed to the workspace's window
@@ -367,19 +358,21 @@ Item {
                 hot: ma.containsMouse || ma.pressed
                 clip: true
 
-                readonly property int inDelay: ColumnStagger.entryDelay(thumb.index)
-                readonly property int outDelay: ColumnStagger.exitDelay(
-                    thumb.index, root.copies.length)
-
-                // Creation is the entry trigger because delegates appear when
-                // the asynchronous hyprctl snapshot lands after the pad opens.
-                // After the open flight, or for another workspace's window,
-                // the copy starts in its slot.
+                // The flight starts once every copy covers its window
+                // (root.covered). After the open flight, or for another
+                // workspace's window, the copy starts in its slot.
                 Component.onCompleted: {
                     if (root.settled || !thumb.modelData.flies)
                         thumb.flight = 1
-                    else
+                    else if (root.covered)
                         flyIn.restart()
+                }
+                Connections {
+                    target: root
+                    function onCoveredChanged() {
+                        if (root.covered && thumb.modelData.flies && !root.settled)
+                            flyIn.restart()
+                    }
                 }
 
                 // At the real rect a flying copy wears the window's own alpha
@@ -395,6 +388,10 @@ Item {
                 opacity: root.drained || !capture.hasContent ? 0
                     : thumb.modelData.flies || (PadState.shown && root.covered)
                         || exitHold.running ? 1 : 0
+                Behavior on opacity {
+                    enabled: !thumb.modelData.flies && !root.drained
+                    NumberAnimation { duration: ColumnStagger.SLIDE_MS }
+                }
 
                 Connections {
                     target: PadState
@@ -406,24 +403,20 @@ Item {
                     }
                 }
 
-                SequentialAnimation {
+                NumberAnimation {
                     id: flyIn
-                    PauseAnimation {
-                        duration: ColumnStagger.ENTRY_HOLD_MS + thumb.inDelay
-                    }
-                    NumberAnimation {
-                        target: thumb; property: "flight"; to: 1
-                        duration: ColumnStagger.SLIDE_MS
-                        easing.type: Easing.OutCubic
-                    }
+                    target: thumb; property: "flight"; to: 1
+                    duration: ColumnStagger.SLIDE_MS
+                    easing.type: Easing.OutCubic
                 }
 
+                // Close: wait for the grid to fade out, then fly back.
                 SequentialAnimation {
                     id: flyOut
-                    PauseAnimation { duration: thumb.outDelay }
+                    PauseAnimation { duration: ColumnStagger.FADE_MS }
                     NumberAnimation {
                         target: thumb; property: "flight"; to: 0
-                        duration: ColumnStagger.EXIT_SLIDE_MS
+                        duration: ColumnStagger.SLIDE_MS
                         easing.type: Easing.OutCubic
                     }
                 }

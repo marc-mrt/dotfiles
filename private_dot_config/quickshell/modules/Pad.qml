@@ -61,23 +61,20 @@ Item {
     property alias workspaceItems: windowColumn.entryCards
     property alias trayItems: trayRow.trayCircles
     // Tray circles are Cards since r3 but stay out of the blur spec.
-    // Fading stage cards drop their regions immediately; the workspace
-    // entries and their copies keep blur through exit.
+    // Compositor blur is all-or-nothing: a card takes its region only while
+    // fully opaque, so a fade never shows a full-strength blur box around a
+    // faint card.
     readonly property var blurCards: {
-        // Blur follows the stage's own fade both ways: on before the
-        // first faded-in frame, off only after the last faded-out one.
-        const grid = stage.opacity > 0 && cluster.opacity === 1
+        const grid = stage.opacity === 1 && cluster.opacity === 1
             && rail.opacity === 1 && strip.opacity === 1
             ? root.tiles.concat(root.railItems, root.stripItems) : []
         // The pane hosts every panel, search included (r3-V3b): one region
         // tracks the morphing card.
         const overlays = PadState.shown ? [root.paneItem] : []
-        // A transparent copy (drained, or not captured yet) must drop its
-        // region too, or the compositor blurs the real window under it.
         // Window copies take no blur: a see-through window (a terminal)
         // would show blurred wallpaper where the real one shows it sharp.
         return grid.concat(overlays, root.workspaceItems)
-            .filter(item => item && item.visible && item.opacity > 0)
+            .filter(item => item && item.visible && item.opacity === 1)
     }
 
     // Grid geometry, computed from the screen. rail/strip are exposed for
@@ -342,15 +339,13 @@ Item {
     Item {
         id: stage
         anchors.fill: parent
-        readonly property bool up: PadState.shown && windowColumn.covered
+        // Phase 2 of the open: after the copies have flown into the list.
+        readonly property bool up: PadState.shown && windowColumn.settled
         opacity: stage.up ? 1 : 0
         scale: stage.up ? 1 : 0.96
         transformOrigin: Item.Center
-        readonly property int popDuration: PadState.shown ? Metrics.durationNormal : Metrics.durationFast
-        // No opacity fade (r6): compositor blur is all-or-nothing, so a
-        // fading card showed its full-strength blur box around a faint card.
-        // The pop is carried by scale alone; the blur regions follow it.
-        Behavior on scale { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
+        Behavior on opacity { NumberAnimation { duration: ColumnStagger.FADE_MS; easing.type: Metrics.easingStandard } }
+        Behavior on scale { NumberAnimation { duration: ColumnStagger.FADE_MS; easing.type: Metrics.easingStandard } }
         onOpacityChanged: {
             if (stage.opacity === 0 && !PadState.shown)
                 root.reset()
@@ -477,6 +472,7 @@ Item {
     }
     PadViews.TrayRow {
         id: trayRow
+        opacity: stage.opacity
         // r3 (Marc): tray lives at the bottom-left now, top-left before.
         anchors.left: parent.left
         anchors.bottom: parent.bottom
