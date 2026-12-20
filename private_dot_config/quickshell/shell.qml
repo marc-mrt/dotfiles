@@ -116,19 +116,44 @@ ShellRoot {
         color: "transparent"
 
         // Compositor blur only behind visible cards (the rest stays sharp
-        // desktop); needs the quickshell-pad rule to leave blur on. Binding
-        // item and radius follows the pane's morph and column's slide.
+        // desktop); needs the quickshell-pad rule to leave blur on. Region.item
+        // rebuilds on the item's geometry signals, but not on ancestor or
+        // Translate/scale changes. Remap every frame so open/close transforms,
+        // the pane's morph and the thumbnail slide all stay aligned.
         Variants {
             id: padCardRegions
             model: padContent.blurCards
             delegate: Region {
                 required property var modelData
-                item: modelData
-                radius: modelData.radius
+                property rect mappedRect: Qt.rect(0, 0, 0, 0)
+
+                function updateRect() {
+                    mappedRect = modelData.mapToItem(padContent,
+                        Qt.rect(0, 0, modelData.width, modelData.height))
+                }
+
+                Component.onCompleted: updateRect()
+
+                x: Math.floor(mappedRect.x)
+                y: Math.floor(mappedRect.y)
+                width: Math.ceil(mappedRect.width)
+                height: Math.ceil(mappedRect.height)
+                radius: modelData.width > 0
+                    ? Math.round(modelData.radius * mappedRect.width / modelData.width) : 0
             }
         }
+        FrameAnimation {
+            running: padWin.visible
+            onTriggered: {
+                for (const region of padCardRegions.instances)
+                    region.updateRect()
+            }
+        }
+        // An empty blur region means the whole window, not no blur. One visible
+        // pixel keeps the region non-empty after the thumbnails slide away.
+        Region { id: padBlurSentinel; x: 0; y: 0; width: 1; height: 1 }
         BackgroundEffect.blurRegion: Region {
-            regions: padCardRegions.instances
+            regions: padCardRegions.instances.concat([padBlurSentinel])
         }
 
         Pad {
