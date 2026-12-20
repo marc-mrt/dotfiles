@@ -35,8 +35,12 @@ Item {
 
     // True through the grid exit, the copies' return flights and the final
     // entry fade; shell.qml keeps the window mapped until all have finished.
+    // The copies term matters on the close edge: stage snaps to 0 before
+    // columnHold restarts, and without it the window unmapped for a few
+    // frames with the copies on it.
     readonly property bool fading: stage.opacity > 0 || columnHold.running
         || PadWindowOpacity.restoring
+        || (windowColumn.groups.length > 0 && !windowColumn.drained)
 
     Timer {
         id: columnHold
@@ -54,14 +58,15 @@ Item {
     property alias railItems: rail.cards
     property alias stripItems: strip.cards
     property alias paneItem: pane
-    property alias windowItems: windowColumn.thumbnailCards
     property alias workspaceItems: windowColumn.entryCards
     property alias trayItems: trayRow.trayCircles
     // Tray circles are Cards since r3 but stay out of the blur spec.
     // Fading stage cards drop their regions immediately; the workspace
     // entries and their copies keep blur through exit.
     readonly property var blurCards: {
-        const grid = PadState.shown && cluster.opacity === 1
+        // Blur follows the stage's own fade both ways: on before the
+        // first faded-in frame, off only after the last faded-out one.
+        const grid = stage.opacity > 0 && cluster.opacity === 1
             && rail.opacity === 1 && strip.opacity === 1
             ? root.tiles.concat(root.railItems, root.stripItems) : []
         // The pane hosts every panel, search included (r3-V3b): one region
@@ -69,7 +74,9 @@ Item {
         const overlays = PadState.shown ? [root.paneItem] : []
         // A transparent copy (drained, or not captured yet) must drop its
         // region too, or the compositor blurs the real window under it.
-        return grid.concat(overlays, root.workspaceItems, root.windowItems)
+        // Window copies take no blur: a see-through window (a terminal)
+        // would show blurred wallpaper where the real one shows it sharp.
+        return grid.concat(overlays, root.workspaceItems)
             .filter(item => item && item.visible && item.opacity > 0)
     }
 
@@ -340,7 +347,9 @@ Item {
         scale: stage.up ? 1 : 0.96
         transformOrigin: Item.Center
         readonly property int popDuration: PadState.shown ? Metrics.durationNormal : Metrics.durationFast
-        Behavior on opacity { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
+        // No opacity fade (r6): compositor blur is all-or-nothing, so a
+        // fading card showed its full-strength blur box around a faint card.
+        // The pop is carried by scale alone; the blur regions follow it.
         Behavior on scale { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
         onOpacityChanged: {
             if (stage.opacity === 0 && !PadState.shown)
