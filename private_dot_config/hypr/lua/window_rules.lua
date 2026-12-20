@@ -66,10 +66,10 @@ hl.window_rule({
     opacity     = "1.0 override 1.0 override",
 })
 
--- Switcher and Lutris set no blur region: without this, whole screen blur.
+-- The switcher sets no blur region: without this, whole screen blur.
 hl.window_rule({
     name   = "quickshell-no-blur",
-    match  = { class = "^org\\.quickshell$", title = "^quickshell-(window-switcher|lutris)$" },
+    match  = { class = "^org\\.quickshell$", title = "^quickshell-window-switcher$" },
     no_blur = true,
 })
 

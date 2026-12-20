@@ -282,7 +282,8 @@ W.Card {
                     : pane.panelId === "system" ? systemComp
                     : pane.panelId === "clipboard" ? clipboardComp
                     : pane.panelId === "media" ? mediaComp
-                    : pane.panelId === "search" ? searchComp : null
+                    : pane.panelId === "search" ? searchComp
+                    : pane.panelId === "games" ? gamesComp : null
             }
         }
     }
@@ -360,6 +361,7 @@ W.Card {
     Component { id: clipboardComp; Tabs.Clipboard {} }
     Component { id: mediaComp; Tabs.Media {} }
     Component { id: searchComp; Search {} }
+    Component { id: gamesComp; Tabs.Games {} }
 
     // The search view while a search morph is up. Pad.qml routes Up/Down/
     // Enter here while "search" is open (the body owns the selection
