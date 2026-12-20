@@ -29,7 +29,9 @@ Card {
         y: Metrics.tideTilePadding
         name: root.icon
         size: Metrics.tideTileIcon
-        color: Colors.accent
+        // r4 (Marc): hover/activation turns the icon white, not accent.
+        color: root.hot ? Colors.tideLabel : Colors.accent
+        Behavior on color { ColorAnimation { duration: Metrics.durationFast } }
     }
 
     Column {

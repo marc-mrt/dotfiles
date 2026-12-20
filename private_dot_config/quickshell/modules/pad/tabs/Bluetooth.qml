@@ -73,7 +73,11 @@ ColumnLayout {
     ColumnLayout {
         visible: Bluetooth.powered
         Layout.fillWidth: true
-        spacing: 10
+        // r4 (Marc): tabs→rows spacing matches Sound's PageBar rhythm (24,
+        // commit 3ffae37) — 10 was the old thin-track bar's gap. The two
+        // page lists are mutually exclusive, so this spacing only renders
+        // between the PageBar and the visible page.
+        spacing: 24
 
         W.PageBar {
             id: pages

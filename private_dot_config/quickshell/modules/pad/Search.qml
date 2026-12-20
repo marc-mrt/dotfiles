@@ -138,6 +138,17 @@ ColumnLayout {
             p = p.parent
         if (!p || !p.interactive)
             return
+        // The pane morphs in from the source tile with a body only a few
+        // px tall; a reveal during that flight pins contentY to the tiny
+        // viewport and scrolls the field row out of view for good (r4 —
+        // the search card opened showing results but no field). Skip
+        // while the flight runs; the settled view keeps row 0 visible
+        // anyway, and later selection moves re-run this.
+        let paneItem = p.parent
+        while (paneItem && paneItem.busy === undefined)
+            paneItem = paneItem.parent
+        if (paneItem && paneItem.busy)
+            return
         if (selectionY < p.contentY)
             p.contentY = selectionY
         else if (selectionY + selectionHeight > p.contentY + p.height)
@@ -204,6 +215,7 @@ ColumnLayout {
     // Search field — display only, the hidden TextInput in Pad.qml is what
     // actually owns keyboard focus and writes PadState.searchQuery.
     RowLayout {
+        id: w3field
         Layout.fillWidth: true
         spacing: 8
         W.Icon {
@@ -220,19 +232,23 @@ ColumnLayout {
             elide: Text.ElideRight
         }
         // The hidden TextInput owns the real cursor; this one just shows
-        // where typing lands, blinking like a normal field.
+        // where typing lands, blinking like a normal field. Blink through
+        // opacity, never `visible`: a RowLayout drops an invisible child
+        // and reflows, which slid the placeholder 10px on every blink
+        // (r4). Opacity leaves the row's geometry frozen.
         Rectangle {
             id: cursor
             Layout.preferredWidth: 2
             Layout.preferredHeight: Metrics.fontBody + 2
             color: Colors.accent
-            // Discrete steps: a smooth fade repainted every frame for a blink.
+            property bool on: true
+            opacity: on ? 1 : 0
             Timer {
                 interval: 500
                 running: PadState.shown
                 repeat: true
-                onRunningChanged: if (running) cursor.visible = true
-                onTriggered: cursor.visible = !cursor.visible
+                onRunningChanged: if (running) cursor.on = true
+                onTriggered: cursor.on = !cursor.on
             }
         }
         Text {
