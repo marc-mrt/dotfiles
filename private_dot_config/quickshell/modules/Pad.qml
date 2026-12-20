@@ -55,6 +55,11 @@ Item {
     property alias searchItem: searchCard
     property alias windowItems: windowColumn.thumbnailCards
     property alias trayItems: trayRow.trayCircles
+    // Tray circles are not cards in the blur spec. Everything else contributes
+    // only while visible; a hidden item's stale geometry must not add blur.
+    readonly property var blurCards: root.tiles.concat(root.railItems,
+        root.stripItems, root.windowItems, [root.paneItem, root.searchItem])
+        .filter(item => item && item.visible)
 
     // Grid geometry, computed from the screen. rail/strip are exposed for
     // the units that draw them.

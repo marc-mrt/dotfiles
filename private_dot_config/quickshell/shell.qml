@@ -24,16 +24,16 @@ ShellRoot {
     // step the cycle (was SUPER+Tab/rofi).
     IpcHandler {
         target: "pad"
-        function toggleOverview(): void {
+        function toggleOverview() {
             PadState.toggle()
         }
-        function toggleWindows(): void {
+        function toggleWindows() {
             SwitcherState.cycle(1)
         }
-        function toggleWindowsBack(): void {
+        function toggleWindowsBack() {
             SwitcherState.cycle(-1)
         }
-        function openClipboard(): void {
+        function openClipboard() {
             if (!PadState.shown)
                 PadState.toggle()
             PanelState.inlineOpen = "clipboard"
@@ -42,7 +42,7 @@ ShellRoot {
 
     IpcHandler {
         target: "lutris"
-        function toggle(): void {
+        function toggle() {
             Lutris.toggle()
         }
     }
@@ -53,19 +53,19 @@ ShellRoot {
     // began or ended (contract: the script owns those processes, not us).
     IpcHandler {
         target: "capture"
-        function toggleToolbar(): void {
+        function toggleToolbar() {
             Capture.toggleToolbar()
         }
-        function stopRecording(): void {
+        function stopRecording() {
             Capture.stopRecording()
         }
-        function thumbnail(path: string): void {
+        function thumbnail(path: string) {
             Capture.showThumbnail(path)
         }
-        function recordingStarted(epoch: string): void {
+        function recordingStarted(epoch: string) {
             Capture.recordingStarted(epoch)
         }
-        function recordingStopped(path: string): void {
+        function recordingStopped(path: string) {
             Capture.recordingStopped(path)
         }
     }
@@ -115,11 +115,20 @@ ShellRoot {
         implicitHeight: padWin.screen.height
         color: "transparent"
 
-        // Compositor blur only behind the card (the rest is transparent
-        // desktop); needs the quickshell-pad rule to leave blur on.
+        // Compositor blur only behind visible cards (the rest stays sharp
+        // desktop); needs the quickshell-pad rule to leave blur on. Binding
+        // item and radius follows the pane's morph and column's slide.
+        Variants {
+            id: padCardRegions
+            model: padContent.blurCards
+            delegate: Region {
+                required property var modelData
+                item: modelData
+                radius: modelData.radius
+            }
+        }
         BackgroundEffect.blurRegion: Region {
-            item: padContent.card
-            radius: padContent.card.radius
+            regions: padCardRegions.instances
         }
 
         Pad {
@@ -243,8 +252,10 @@ ShellRoot {
     // Overlay layer so it sits above the pad and fullscreen windows alike.
     PanelWindow {
         id: captureToolbarWin
-        screen: Quickshell.screens.find(s => s.name === Capture.toolbarScreen)
-            ?? Quickshell.screens[0]
+        screen: {
+            const match = Quickshell.screens.find(s => s.name === Capture.toolbarScreen)
+            return match ? match : Quickshell.screens[0]
+        }
         visible: Capture.toolbarShown
 
         anchors.bottom: true
