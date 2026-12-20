@@ -385,7 +385,10 @@ Item {
                     !PadState.shown
                     && thumb.modelData.client.address === root.activeAddress)
                 // Copies that never fly appear and fade with their entry.
-                opacity: root.drained ? 0
+                // A copy without its first captured frame is only the Card's
+                // translucent fill: over the real window it read as a dark
+                // full-screen flash on open.
+                opacity: root.drained || !capture.hasContent ? 0
                     : thumb.modelData.flies || PadState.shown ? 1 : 0
                 Behavior on opacity {
                     enabled: !thumb.modelData.flies
