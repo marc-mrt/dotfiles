@@ -1,13 +1,14 @@
 import QtQuick
+import "brightnessSteps.js" as BrightSteps
 import "../../config"
 import "../../services"
 import "../ui" as W
 
 // The strip under the cluster (spec user stories 22-28): Notifications
-// toggle, inline brightness slider, Clipboard / Search / Media shortcuts
-// and the Caffeine toggle, at root.stripRect. Total width 5 * 72 + 216 +
-// 5 * gap = 646 = padLayout's stripW — the layout counts the slider as
-// exactly three strip tiles.
+// toggle, compact brightness tile, Clipboard / Search / Media shortcuts
+// and the Caffeine toggle, at root.stripRect. Total width 6 * 72 +
+// 5 * gap = 502 = padLayout's stripW — since round 2 every strip card
+// is exactly one strip tile.
 Row {
     id: root
 
@@ -101,98 +102,33 @@ Row {
         onActivated: Notifications.toggleDnd()
     }
 
-    // Brightness as one wide inline slider card: sun icon left, track with
-    // knob, percentage right. Drag or scroll (WheelHandler needs no focus);
-    // writes go through LiveSetting, which debounces. Hidden entirely when
-    // ddcutil found nothing; the Row then lays the remaining cards left.
-    W.Card {
+    // Brightness as one compact tile (round 2): sun icon over the
+    // percentage. A click cycles 25/50/75/100 (next step above the
+    // current value, wrap); the wheel nudges ±5, and nudge() stays for
+    // Pad.qml's keyboard focus path. The wheel goes through a plain
+    // NoButton MouseArea: this Qt build's WheelHandler never fires on
+    // the pad's toplevel (verified live 2026-12-20), while MouseArea's
+    // onWheel does. Writes go through LiveSetting, which debounces.
+    // Hidden entirely when ddcutil found nothing; the Row then lays the
+    // remaining cards left.
+    Tile72 {
         id: bright
 
-        property string gridId: "brightness"
         property real frac: Brightness.brightness / 100
 
         function nudge(delta) {
             Brightness.setBrightness(Math.max(0, Math.min(1, frac + delta * 0.05)) * 100)
         }
 
-        width: 3 * Metrics.tideStripTile
-        height: Metrics.tideStripTile
-        tide: true
-        hot: cardHover.containsMouse || cardHover.pressed
-            || trackMa.containsMouse || trackMa.pressed
+        gridId: "brightness"
+        icon: "sun"
+        label: Math.round(bright.frac * 100) + "%"
         visible: Brightness.available
-
-        // Hover-only backdrop so the sun icon and percentage also light the card.
+        onActivated: Brightness.setBrightness(BrightSteps.next(Math.round(bright.frac * 100)))
         MouseArea {
-            id: cardHover
             anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-        }
-        W.Icon {
-            x: 18
-            anchors.verticalCenter: parent.verticalCenter
-            name: "sun"
-            size: Metrics.tideStripIcon
-            color: Colors.accent
-        }
-        Item {
-            id: track
-            x: 52
-            width: parent.width - 52 - 58
-            height: parent.height
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 4
-                radius: 2
-                color: Colors.alpha(Colors.tideLabel, 0.14)
-            }
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width * bright.frac
-                height: 4
-                radius: 2
-                color: Colors.accent
-            }
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                x: parent.width * bright.frac - 7
-                width: 14
-                height: 14
-                radius: 7
-                color: Colors.tideLabel
-            }
-            MouseArea {
-                id: trackMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onPressed: (m) => Brightness.setBrightness(
-                    Math.max(0, Math.min(1, m.x / width)) * 100)
-                onPositionChanged: (m) => {
-                    if (trackMa.pressed)
-                        Brightness.setBrightness(Math.max(0, Math.min(1, m.x / width)) * 100)
-                }
-            }
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
-            text: Math.round(bright.frac * 100) + "%"
-            color: Colors.tideLabel
-            font.family: "Inter"
-            font.pixelSize: Metrics.tideStateLine
-            font.features: { "tnum": 1 }
-        }
-        FocusRing {
-            active: root.focusedId === bright.gridId
-            radius: bright.radius
-        }
-        WheelHandler {
-            onWheel: (e) => Brightness.setBrightness(
-                Math.max(0, Math.min(1, bright.frac + e.angleDelta.y / 2400)) * 100)
+            acceptedButtons: Qt.NoButton   // clicks belong to Tile72's ma
+            onWheel: (e) => bright.nudge(e.angleDelta.y > 0 ? 1 : -1)
         }
     }
 
