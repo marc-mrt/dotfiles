@@ -13,7 +13,7 @@ const { mapClientRect, interpolateRect, workspaceBounds, planList } = ctx
 // r7 (Marc): two sequential phases of 100 ms each way. Open: copies fly
 // into the list, then the grid fades in. Close: the grid fades out, then
 // the copies fly back; the real windows return only after that.
-assert.equal(ctx.SLIDE_MS, 100)
+assert.equal(ctx.SLIDE_MS, 150)
 assert.equal(ctx.FADE_MS, 100)
 assert.equal(ctx.EXIT_SPAN_MS, ctx.FADE_MS + ctx.SLIDE_MS)
 // The close hold outlives the restore plus the copies' drain.

@@ -10,7 +10,7 @@
 // return. Pad.qml keeps the window mapped for HOLD_MS so unmap cuts off
 // neither phase.
 
-var SLIDE_MS = 100
+var SLIDE_MS = 150
 var FADE_MS = 100
 // Close: grid fade, then the return flight; the windows are restored here.
 var EXIT_SPAN_MS = FADE_MS + SLIDE_MS
