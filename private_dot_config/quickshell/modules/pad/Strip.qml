@@ -88,9 +88,17 @@ Row {
         width: 3 * Metrics.tideStripTile
         height: Metrics.tideStripTile
         tide: true
-        hot: ma.containsMouse || ma.pressed
+        // Track MouseArea sits above this one, so hot must include both.
+        hot: cardHover.containsMouse || cardHover.pressed
+            || trackMa.containsMouse || trackMa.pressed
         visible: Brightness.available
 
+        MouseArea {
+            id: cardHover
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+        }
         W.Icon {
             x: 18
             anchors.verticalCenter: parent.verticalCenter
@@ -126,14 +134,17 @@ Row {
                 color: Colors.tideLabel
             }
             MouseArea {
-                id: ma
+                id: trackMa
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onPressed: (m) => Brightness.setBrightness(
                     Math.max(0, Math.min(1, m.x / width)) * 100)
-                onPositionChanged: (m) => Brightness.setBrightness(
-                    Math.max(0, Math.min(1, m.x / width)) * 100)
+                onPositionChanged: (m) => {
+                    if (trackMa.pressed)
+                        Brightness.setBrightness(
+                            Math.max(0, Math.min(1, m.x / width)) * 100)
+                }
             }
         }
         Text {
