@@ -5,7 +5,7 @@ import "../../services"
 import "../ui" as W
 
 // Panel content only — the inline tab behind the overview's three ring
-// gauges (click any of them, see modules/pad/Overview.qml). One page per
+// gauges (click any of them, see modules/pad/Pane.qml). One page per
 // ring (a PageBar switches them), in the same order, each leading with the same percentage its ring
 // shows in the same escalating color (Colors.loadColor), so what you clicked
 // and what you're now reading are visibly the same measurement.

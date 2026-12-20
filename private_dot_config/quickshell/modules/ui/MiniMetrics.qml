@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../config"
 
-// Compact stand-in for the three separate ring gauges this replaced (see
-// modules/pad/Overview.qml) — same CPU/RAM/GPU-at-a-glance info, same
+// Compact stand-in for the three separate ring gauges this replaced — same CPU/RAM/GPU-at-a-glance info, same
 // escalating Colors.loadColor tint per bar, but as one small pill instead
 // of three ~38px hover discs sitting side by side. A tooltip carries the
 // exact numbers that the old rings never showed either (icon-only), since

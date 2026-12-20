@@ -8,7 +8,7 @@ import "../../ui" as W
 
 // Recent clipboard history from cliphist (fed by the `wl-paste --watch`
 // lines in hypr/lua/autostart.lua). Picking a row puts it back on the
-// clipboard and closes the pad. Read once per open — the Overview Loader
+// clipboard and closes the pad. Read once per open — the Pane Loader
 // recreates this each time the tab is selected.
 // ponytail: newest 40 only, no filtering; add a query once that is not enough.
 ColumnLayout {

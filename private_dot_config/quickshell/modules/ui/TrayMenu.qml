@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import "../../config"
 
 // Custom-rendered replacement for QsMenuAnchor's native platform popup menu
-// (pad/chips/Tray.qml's right-click menu) — restyled to match the rest
+// (modules/pad/TrayRow.qml's right-click menu) — restyled to match the rest
 // of the tray/pad instead of the OS/Qt menu theme, same motivation as
 // ToolTip.qml for hover tooltips. Built on Quickshell's own PopupWindow
 // primitive (what QsMenuAnchor uses internally), so positioning and
