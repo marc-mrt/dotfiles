@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../config"
 import "../../../services"
+import ".." // TideRow lives beside the other panel bodies
 import "../../ui" as W
 
-// Tab content only — embedded inline in the pad panel
-// (see modules/pad/Pane.qml), chrome lives in its wrapper.
+// Panel body behind the Bluetooth tile, drawn in SoundPanel's row language
+// (TideRow).
 //
 // Two pages (W.PageBar, shown while powered): "Devices" is glanceable
 // status — known devices, tap to connect/disconnect — and "Pair" lists
@@ -15,7 +16,7 @@ import "../../ui" as W
 // a device someone's actively using until they point at it.
 ColumnLayout {
     id: root
-    spacing: Metrics.panelSpacing
+    spacing: 24
 
     readonly property bool hasKnown: Bluetooth.devices
         && Bluetooth.devices.values.some(d => d.paired)
@@ -46,12 +47,21 @@ ColumnLayout {
         }
     }
 
-    W.TabHeader {
-        title: "Bluetooth"
+    // Header row in Sound's "Volume …50%" shape: title left, controls right.
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+        Text {
+            Layout.fillWidth: true
+            text: "Bluetooth"
+            color: Colors.tideLabel
+            font.family: "Inter"
+            font.pixelSize: 20
+        }
         W.IconButton {
             visible: Bluetooth.powered && pages.current === 1
             icon: "refresh-cw"
-            glyphSize: Metrics.fontBody
+            glyphColor: Colors.tideSecondary
             onClicked: Bluetooth.toggleScan()
         }
         W.Toggle {
@@ -60,8 +70,11 @@ ColumnLayout {
         }
     }
 
-    W.Section {
+    ColumnLayout {
         visible: Bluetooth.powered
+        Layout.fillWidth: true
+        spacing: 10
+
         W.PageBar {
             id: pages
             model: ["Devices", "Pair"]
@@ -71,37 +84,36 @@ ColumnLayout {
         ColumnLayout {
             visible: pages.current === 0
             Layout.fillWidth: true
-            spacing: Metrics.panelSectionListSpacing
+            spacing: 10
 
             Repeater {
                 model: Bluetooth.devices
-                delegate: W.ListRow {
+                delegate: TideRow {
                     id: known
                     required property var modelData
+                    Layout.fillWidth: true
                     visible: modelData.paired
                     icon: modelData.connected ? "bluetooth-connected" : "bluetooth"
-                    glyphColor: modelData.connected ? Colors.accent : Colors.text
                     label: modelData.name
-                    labelColor: modelData.connected ? Colors.accent : Colors.text
-                    status: modelData.connected ? "" : "Not connected"
+                    active: modelData.connected
+                    sub: modelData.connected ? "" : "Not connected"
                     // Hovering previews the consequence of the click, in
                     // destructive red once it would drop a live connection.
-                    statusHover: modelData.connected ? "Disconnect" : "Connect"
-                    statusHoverColor: modelData.connected
+                    subHover: modelData.connected ? "Disconnect" : "Connect"
+                    subHoverColor: modelData.connected
                         ? Colors.destructive : Colors.accent
                     onClicked: modelData.connected
                         ? modelData.disconnect()
                         : modelData.connect()
 
-                    // HoverHandler, not the row's MouseArea: that one stops
-                    // reporting hover once the pointer is over the button, which
-                    // would hide the button out from under it.
-                    HoverHandler { id: rowHover }
+                    // TideRow's highlighted already survives the pointer
+                    // crossing a trailing button (its HoverHandler), so the
+                    // reveal below can't flicker.
                     W.IconButton {
                         // Faded, not hidden: collapsing it reflowed the row under the
                         // cursor. `enabled` reaches IconButton's MouseArea,
                         // so the invisible button takes no clicks.
-                        readonly property bool shown: known.highlighted || rowHover.hovered
+                        readonly property bool shown: known.highlighted
                         enabled: shown
                         opacity: shown ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
@@ -121,23 +133,22 @@ ColumnLayout {
         ColumnLayout {
             visible: pages.current === 1
             Layout.fillWidth: true
-            spacing: Metrics.panelSectionListSpacing
+            spacing: 10
 
             Repeater {
                 model: Bluetooth.devices
-                delegate: W.ListRow {
+                delegate: TideRow {
                     id: nearby
                     required property var modelData
+                    Layout.fillWidth: true
                     visible: !modelData.paired
                     icon: "bluetooth"
                     label: modelData.name
-                    status: modelData.pairing ? "Pairing…" : "Pair"
+                    sub: modelData.pairing ? "Pairing…" : "Pair"
                     onClicked: modelData.pair()
 
-                    // Sits in the trailing slot only because that is where a
-                    // ListRow's extra children go; it draws nothing. Once a
-                    // fresh pair succeeds, trust the device (so it reconnects
-                    // on its own later) and connect right away.
+                    // Once a fresh pair succeeds, trust the device (so it
+                    // reconnects on its own later) and connect right away.
                     Connections {
                         target: nearby.modelData
                         function onPairedChanged() {
