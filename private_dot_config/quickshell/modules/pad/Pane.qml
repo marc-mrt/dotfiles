@@ -30,13 +30,13 @@ W.Card {
     tide: true
     radius: Metrics.tideRadiusTile
 
-    Behavior on x { enabled: pane.behaviorEnabled; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: pane.behaviorEnabled; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on width { enabled: pane.behaviorEnabled; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on height { enabled: pane.behaviorEnabled; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on radius { enabled: pane.behaviorEnabled; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on contentOpacity { enabled: pane.behaviorEnabled; NumberAnimation { duration: pane.closing ? 140 : 320; easing.type: Easing.OutCubic } }
-    Behavior on sourceOpacity { enabled: pane.behaviorEnabled; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    Behavior on x { enabled: pane.behaviorEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: pane.behaviorEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on width { enabled: pane.behaviorEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on height { enabled: pane.behaviorEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on radius { enabled: pane.behaviorEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on contentOpacity { enabled: pane.behaviorEnabled; NumberAnimation { duration: pane.closing ? 70 : 160; easing.type: Easing.OutCubic } }
+    Behavior on sourceOpacity { enabled: pane.behaviorEnabled; NumberAnimation { duration: 70; easing.type: Easing.OutCubic } }
 
     function openFrom(rect, id, label, icon) {
         // Re-entrant call for the panel already flying in: ignore it. A
@@ -114,12 +114,12 @@ W.Card {
     }
     Timer {
         id: settleTimer
-        interval: 320
+        interval: 160
         onTriggered: pane.busy = false
     }
     Timer {
         id: backTimer
-        interval: 140
+        interval: 70
         onTriggered: {
             if (!pane.sourceRect)
                 return
@@ -138,12 +138,12 @@ W.Card {
     }
     Timer {
         id: gridTimer
-        interval: 150
+        interval: 75
         onTriggered: pane.gridOpacity = 1
     }
     Timer {
         id: doneTimer
-        interval: 320
+        interval: 160
         onTriggered: {
             // Tiles fade back in as the pane lands on its source card.
             pane.gridOpacity = 1
