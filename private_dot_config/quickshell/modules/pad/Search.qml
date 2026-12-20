@@ -21,19 +21,13 @@ ColumnLayout {
     // fallback and calculator need what was actually typed.
     readonly property string query: PadState.searchQuery.trim()
 
-    // Every one of these is an inline overview tab now — the calendar was
-    // the last exclusive full-card panel and moved in with the rest — so
-    // there's no per-entry mode flag to carry anymore.
+    // Only panels that exist in the Tide pad are searchable destinations.
     readonly property var shortcuts: [
         { id: "network", name: "Network", target: "network" },
         { id: "bluetooth", name: "Bluetooth", target: "bluetooth" },
-        { id: "volume", name: "Volume", target: "volume" },
-        { id: "brightness", name: "Brightness", target: "brightness" },
-        { id: "calendar", name: "Calendar", target: "calendar" },
+        { id: "volume", name: "Sound", target: "volume", keywords: ["volume", "audio"] },
         { id: "system", name: "System", target: "system" },
-        { id: "settings", name: "Settings", target: "settings" },
         { id: "media", name: "Media", target: "media" },
-        { id: "power", name: "Power", target: "power" },
         { id: "clipboard", name: "Clipboard", target: "clipboard" }
     ]
 
@@ -69,14 +63,16 @@ ColumnLayout {
         .filter(e => !e.noDisplay)
         .map(e => ({
             id: e.id, kind: "app", entry: e, name: e.name,
-            generic: e.genericName ?? "", keywords: e.keywords ?? [],
+            generic: e.genericName ? e.genericName : "",
+            keywords: e.keywords ? e.keywords : [],
             iconPath: Quickshell.iconPath(e.icon, "")
         }))
     // Counts are read here so a launch re-ranks the next search.
     readonly property var appResults: Score.rank(root.appItems, root.query, LaunchHistory.counts, 8)
 
     readonly property var shortcutResults: Score.rank(
-        root.shortcuts.map(s => ({ id: s.id, kind: "panel", name: s.name, iconPath: "", target: s.target })),
+        root.shortcuts.map(s => ({ id: s.id, kind: "panel", name: s.name, iconPath: "",
+                                   target: s.target, keywords: s.keywords || [] })),
         root.query, {}, 0)
 
     readonly property var sessionResults: root.query === "" ? []
@@ -128,8 +124,8 @@ ColumnLayout {
 
     // Where the current selection sits within this list, in this item's own
     // coordinates. Published so whatever is scrolling us can keep it in
-    // view — the list is clipped now (modules/pad/Overview.qml), and
-    // Up/Down would otherwise happily walk the selection straight off the
+    // view — the search card clips and scrolls this list, and Up/Down
+    // would otherwise happily walk the selection straight off the
     // bottom of the visible area with nothing appearing to happen.
     property real selectionY: 0
     property real selectionHeight: 0
@@ -150,9 +146,7 @@ ColumnLayout {
         if (!r)
             return
         // Apps/windows hand off to another window entirely, so get out of
-        // the way. Panels are the opposite — the point is to keep using
-        // them, so stay open and drop back to the overview instead of
-        // closing right after picking one.
+        // the way. Panels stay in the pad and morph from their grid card.
         if (r.kind === "app") {
             LaunchHistory.bump(r.id)
             r.entry.execute()
@@ -164,7 +158,7 @@ ColumnLayout {
             // Leaves the query/PadState cleanup to Pad.qml's reactive
             // handler (fires off inlineOpen leaving "search") — no direct
             // call here, same as clicking a widget tile wouldn't need one.
-            PanelState.toggleInline(r.target)
+            PanelState.inlineOpen = r.target
         } else if (r.kind === "session") {
             // Destructive ones need Enter twice within 3s; the row text
             // says so (see label below). Lock/suspend are harmless.

@@ -1,16 +1,11 @@
 pragma Singleton
 import QtQuick
 
-// Which overview tab is expanded, if any: a widget name
-// (network/bluetooth/brightness/volume/media), "calendar", "search",
-// "system", "settings", "power", "clipboard", or "".
-// Tab-like and exclusive — picking a different one swaps which is expanded
-// rather than stacking them.
-//
-// There used to be a second, separate model alongside this (`open`, plus an
-// anchorX for the old anchored-drawer chips) for panels that took over the
-// whole pad card. The calendar was the last thing using it and is an inline
-// tab now, so that half is gone: one expansion slot, one way in.
+// Which pad panel is open, if any: bluetooth/network/volume/system/
+// clipboard/media, "search", or "" for the grid. Panel-like and exclusive —
+// picking a different one swaps the visible panel rather than stacking them.
+// Pane animation state stays in modules/pad/Pane.qml; it never becomes a
+// second source of truth for this id.
 QtObject {
     id: root
 

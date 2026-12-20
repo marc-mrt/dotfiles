@@ -21,6 +21,9 @@ Column {
     // and by the tick timer; the machine owns expiry, this only samples.
     property real now: 0
     readonly property real armFrac: ArmMachine.remaining(armState, now)
+    property string focusedId: ""
+    readonly property var cards: buttons.count === 4
+        ? [buttons.itemAt(0), buttons.itemAt(1), buttons.itemAt(2), buttons.itemAt(3)] : []
 
     function press(id, confirm) {
         now = Date.now()
@@ -38,6 +41,16 @@ Column {
         // reboot/poweroff end the session anyway.
         if (res.effect !== "")
             PadState.close()
+    }
+
+    function activate(id) {
+        for (let i = 0; i < buttons.count; ++i) {
+            const button = buttons.itemAt(i)
+            if (button && button.gridId === id) {
+                button.activate()
+                return
+            }
+        }
     }
 
     // Disarm when the pad closes, so a reopened pad never shows a live arm.
@@ -59,6 +72,7 @@ Column {
     }
 
     Repeater {
+        id: buttons
         model: [
             { id: "lock", icon: "lock", confirm: false },
             { id: "suspend", icon: "moon", confirm: false },
@@ -71,6 +85,11 @@ Column {
             required property var modelData
             readonly property bool armed:
                 root.armState.armed === modelData.id && root.armFrac > 0
+            property string gridId: modelData.id
+
+            function activate() {
+                root.press(modelData.id, modelData.confirm)
+            }
 
             width: root.width
             height: (root.height - 3 * root.spacing) / 4
@@ -114,12 +133,17 @@ Column {
                 }
             }
 
+            FocusRing {
+                active: root.focusedId === btn.gridId
+                radius: btn.radius
+            }
+
             MouseArea {
                 id: ma
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.press(btn.modelData.id, btn.modelData.confirm)
+                onClicked: btn.activate()
             }
         }
     }
