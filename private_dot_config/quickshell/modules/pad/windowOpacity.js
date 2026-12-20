@@ -22,13 +22,13 @@ function monitorAddresses(clients, monitorId) {
 
 // How the real window looked before the pad took focus, so its copy can
 // start (and end) with the same alpha and dim. `saved` is the window's
-// [active, inactive, fullscreen] alpha snapshot; an override below 1
-// replaces the global inactive alpha.
+// [active, inactive, fullscreen] alpha snapshot, which Hyprland multiplies
+// with its global alpha.
 function restingLook(active, saved, o) {
     if (active)
-        return { alpha: saved[0] < 1 ? saved[0] : 1, dim: 0 }
+        return { alpha: saved[0], dim: 0 }
     return {
-        alpha: saved[1] < 1 ? saved[1] : o.inactiveOpacity,
+        alpha: saved[1] * o.inactiveOpacity,
         dim: o.dimInactive ? o.dimStrength : 0
     }
 }

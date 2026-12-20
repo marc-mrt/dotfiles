@@ -164,8 +164,13 @@ Item {
             root.flown = false
             root.settled = false
             settleTimer.stop()
-            if (PadState.shown)
+            if (PadState.shown) {
+                // A snapshot equal to the last one would not reset the
+                // Repeaters (var arrays compare by value), leaving last
+                // close's copies parked on the real rects. Start empty.
+                root.groups = []
                 root.refresh()
+            }
             else {
                 // Hand focus back now, so the window is already active (no
                 // inactive dim or alpha) when it reappears under its copy.

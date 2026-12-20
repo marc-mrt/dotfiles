@@ -23,9 +23,12 @@ QtObject {
             + value + "', window = 'address:" + address + "' })")
     }
 
-    function setWindowOpacity(address, values) {
+    // Hiding overrides Hyprland's global alpha; restoring must not, or the
+    // window keeps the saved multiplier as its absolute alpha (inactive
+    // windows would stop being translucent after the first pad open).
+    function setWindowOpacity(address, values, override) {
         for (let i = 0; i < props.length; ++i)
-            setOpacity(address, props[i], String(values[i]) + " override")
+            setOpacity(address, props[i], String(values[i]) + (override ? " override" : ""))
     }
 
     // Saved [active, inactive, fullscreen] alpha of a hidden window.
@@ -79,7 +82,7 @@ QtObject {
                 // The configured opacity fade is 1s; copies must not fly over a
                 // still-visible original. no_anim has a real unset, unlike alpha.
                 setOpacity(address, "no_anim", "1")
-                setWindowOpacity(address, [0, 0, 0])
+                setWindowOpacity(address, [0, 0, 0], true)
             }
             active.callback()
         }
@@ -101,7 +104,7 @@ QtObject {
         hidden = []
         restoring = false
         for (const item of addresses) {
-            setWindowOpacity(item.address, item.values)
+            setWindowOpacity(item.address, item.values, false)
             setOpacity(item.address, "no_anim", "unset")
         }
     }
@@ -153,7 +156,7 @@ QtObject {
                     const address = root.startupAddresses[Math.floor(i / root.props.length)]
                     if (address && Number(row[prop]) === 0) {
                         root.setOpacity(address, "no_anim", "1")
-                        root.setOpacity(address, prop, "1 override")
+                        root.setOpacity(address, prop, "1")
                         root.setOpacity(address, "no_anim", "unset")
                     }
                 }
