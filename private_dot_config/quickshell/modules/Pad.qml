@@ -391,7 +391,7 @@ Item {
             height: root.layout.cluster.height
             property real radius: Metrics.tideRadiusTile
             opacity: pane.gridOpacity
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: 75 } }
 
             Repeater {
                 id: tileRepeater
@@ -444,7 +444,7 @@ Item {
             height: root.railRect.height
             focusedId: root.focusedId
             opacity: pane.gridOpacity
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: 75 } }
         }
         PadViews.Strip {
             id: strip
@@ -453,7 +453,7 @@ Item {
             focusedId: root.focusedId
             hiddenId: pane.visible ? pane.panelId : ""
             opacity: pane.gridOpacity
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: 75 } }
         }
 
         PadViews.Pane {
