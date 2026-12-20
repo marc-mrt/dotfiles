@@ -183,7 +183,9 @@ Item {
                         radius: thumb.radius
                         color: "transparent"
                         border.width: 1
-                        border.color: Colors.alpha(Colors.accent, thumb.hot ? 0.40 : 0.14)
+                        // r3: same border as every pad surface (Card's tokens);
+                    // redrawn above the screencopy, which covers the Card's own.
+                    border.color: thumb.hot ? thumb.tideBorderHot : thumb.tideBorder
                     }
 
                     MouseArea {

@@ -20,15 +20,16 @@ Row {
         id: trayRepeater
         model: SystemTray.items
 
-        Rectangle {
+        // r3: the tray restyled to the pad's own look — a Card gives the
+        // tide fill (black @ ~0.70), the shared border tokens and the card
+        // radius (Metrics.tideRadiusTile) for free.
+        W.Card {
             id: circle
             required property var modelData
             width: 36
             height: 36
-            radius: 18
-            color: Colors.alpha(Colors.accent, ma.containsMouse ? 0.24 : 0.14)
-            border.width: 1
-            border.color: Colors.alpha(Colors.accent, ma.containsMouse ? 0.40 : 0.14)
+            tide: true
+            hot: ma.containsMouse
 
             IconImage {
                 anchors.centerIn: parent

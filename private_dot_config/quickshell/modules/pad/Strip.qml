@@ -55,8 +55,10 @@ Row {
         tide: true
         hot: ma.containsMouse || ma.pressed
         tint: isToggle && toggledOn ? Colors.alpha(Colors.accent, 0.30) : "transparent"
+        // r3: base border comes from Card's shared tokens (one border for
+        // every pad surface); toggle-on keeps its accent state cue.
         border.color: isToggle && toggledOn ? Colors.alpha(Colors.accent, 0.55)
-            : Colors.alpha(Colors.accent, hot ? 0.40 : 0.14)
+            : (hot ? tile.tideBorderHot : tile.tideBorder)
 
         W.Icon {
             anchors.centerIn: parent

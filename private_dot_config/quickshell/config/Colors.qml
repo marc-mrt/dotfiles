@@ -17,17 +17,17 @@ QtObject {
     // remove) rather than load-related.
     readonly property color destructive: palette.destructive ?? "#f7768e"
 
-    // Card look (modules/ui/Card.qml `tide`): opaque pure black fill —
-    // r2 decision (Marc, 2026-12-20) replaced the blue-tinted Tide glass;
-    // blur shows only at the card edges. Hot is a faint neutral lift so
-    // hover still reads. Amber is unchanged.
+    // Card look (modules/ui/Card.qml `tide`): black at ~70% alpha so the
+    // compositor blur shows through the fill — r3 decision (Marc, 2026-12-20),
+    // reversing r2's opaque fill. Hot is slightly lighter (lower alpha), the
+    // same lift idea as r2's #0a0a0a. Amber is unchanged.
     readonly property color tideLabel: "#f2f4f8"
     readonly property color tideSecondary: "#8b949e"
     readonly property color tideAmber: "#e0a458"
-    readonly property color tideFillTop: "#000000"
-    readonly property color tideFillBottom: "#000000"
-    readonly property color tideFillTopHot: "#0a0a0a"
-    readonly property color tideFillBottomHot: "#0a0a0a"
+    readonly property color tideFillTop: "#b3000000"     // black @ 0.70
+    readonly property color tideFillBottom: "#b3000000"
+    readonly property color tideFillTopHot: "#9e000000"  // black @ 0.62
+    readonly property color tideFillBottomHot: "#9e000000"
 
     function alpha(color, a) {
         return Qt.rgba(color.r, color.g, color.b, a)
