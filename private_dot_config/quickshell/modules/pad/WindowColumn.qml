@@ -128,7 +128,7 @@ Item {
                 return
             stop()
             root.covered = true
-            PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id, () => {})
+            PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id)
         }
     }
 
