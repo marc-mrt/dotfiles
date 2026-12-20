@@ -124,11 +124,27 @@ ColumnLayout {
 
     // Where the current selection sits within this list, in this item's own
     // coordinates. Published so whatever is scrolling us can keep it in
-    // view — the search card clips and scrolls this list, and Up/Down
-    // would otherwise happily walk the selection straight off the
-    // bottom of the visible area with nothing appearing to happen.
+    // view — the pane's body scroll clips this list (r3-V3b: the pane is
+    // the only host), and Up/Down would otherwise happily walk the
+    // selection straight off the bottom of the visible area with nothing
+    // appearing to happen.
     property real selectionY: 0
     property real selectionHeight: 0
+
+    // Keep the selection inside whatever Flickable hosts this list.
+    function revealSelection() {
+        let p = parent
+        while (p && p.contentY === undefined)
+            p = p.parent
+        if (!p || !p.interactive)
+            return
+        if (selectionY < p.contentY)
+            p.contentY = selectionY
+        else if (selectionY + selectionHeight > p.contentY + p.height)
+            p.contentY = selectionY + selectionHeight - p.height
+    }
+    onSelectionYChanged: revealSelection()
+    onSelectionHeightChanged: revealSelection()
 
     function moveSelection(delta) {
         if (root.results.length === 0)
