@@ -37,11 +37,11 @@ assert.deepEqual([...monitorAddresses([onMon("0x1", 1, 1), onMon("0x2", 2, 1),
 
 // A copy at the window's real rect must look like the real window did:
 // the active one plain, the others dimmed and at inactive alpha, where a
-// window's own override (< 1) replaces the global inactive alpha.
+// window's own alpha multiplies the global inactive alpha.
 const opts = { dimInactive: true, dimStrength: 0.3, inactiveOpacity: 0.82 }
 assert.deepEqual({ ...restingLook(true, [1, 1, 1], opts) }, { alpha: 1, dim: 0 })
 assert.deepEqual({ ...restingLook(false, [1, 1, 1], opts) }, { alpha: 0.82, dim: 0.3 })
-assert.deepEqual({ ...restingLook(false, [1, 0.9, 1], opts) }, { alpha: 0.9, dim: 0.3 })
+assert.deepEqual({ ...restingLook(false, [1, 0.9, 1], opts) }, { alpha: 0.9 * 0.82, dim: 0.3 })
 assert.deepEqual({ ...restingLook(false, [1, 1, 1], { ...opts, dimInactive: false }) },
   { alpha: 0.82, dim: 0 })
 
