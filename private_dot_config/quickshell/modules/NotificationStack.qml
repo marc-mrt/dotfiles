@@ -103,7 +103,17 @@ ColumnLayout {
         }
     }
 
+    // Visible cards for shell.qml's blur regions, as on the pad.
+    readonly property var blurCards: {
+        const out = []
+        for (let i = 0; i < groupRepeater.count; ++i)
+            out.push(groupRepeater.itemAt(i))
+        out.push(pill)
+        return out.filter(c => c && c.visible)
+    }
+
     Repeater {
+        id: groupRepeater
         model: root.displayGroups
         delegate: W.Card {
             id: card
@@ -127,16 +137,19 @@ ColumnLayout {
             // the two cases below, where it reads as "look here" rather
             // than "focused".
             //
-            // Both go through W.Card's `accented`, never through
+            // Both go through W.Card's `hot`, never through
             // border.color directly. The blink used to be a ColorAnimation
             // driving border.color, which silently destroyed the binding
             // that keyboard selection depends on: after a card's first
             // blink, selecting it with Tab could never tint it again.
-            // Driving a bool that `accented` reads leaves the binding
+            // Driving a bool that `hot` reads leaves the binding
             // intact, so the two cues genuinely can't collide.
             readonly property bool selected: card.modelData.id === Notifications.selectedGroupId
             property bool blinking: false
-            accented: card.selected || card.blinking
+            // Pad language (r5): tide card; selection, blink and hover use
+            // the tide hot state instead of the accent border.
+            tide: true
+            hot: cardMa.containsMouse || card.selected || card.blinking
 
             // Purely visual offset layered on top of the ColumnLayout's own
             // positioning — animating x/y directly would fight the Layout
@@ -225,6 +238,7 @@ ColumnLayout {
             MouseArea {
                 id: cardMa
                 anchors.fill: parent
+                hoverEnabled: true
                 property real pressX: 0
                 // The clamped drag distance as of the last event. Kept
                 // apart from slideOffset.x because a settle animation (or
@@ -296,7 +310,7 @@ ColumnLayout {
                 visible: card.modelData.critical
                 anchors.fill: parent
                 anchors.margins: 1
-                radius: Metrics.radiusCard - 1
+                radius: card.radius - 1
                 color: "transparent"
                 Rectangle {
                     width: 3
@@ -333,12 +347,13 @@ ColumnLayout {
                         implicitWidth: 20
                         implicitHeight: 20
                         radius: 10
-                        color: Colors.alpha(Colors.text, 0.15)
+                        color: Colors.alpha(Colors.tideLabel, 0.15)
                         Text {
                             anchors.centerIn: parent
                             text: (card.modelData.appName || "?").charAt(0).toUpperCase()
-                            color: Colors.text
-                            font.pixelSize: Metrics.fontSmall
+                            color: Colors.tideLabel
+                            font.family: "Inter"
+                            font.pixelSize: Metrics.tideLabelSmall
                             font.bold: true
                         }
                     }
@@ -346,22 +361,25 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: card.modelData.appName
                             + (card.modelData.messages.length > 1 ? " · " + card.modelData.messages.length : "")
-                        color: Colors.alpha(Colors.text, 0.6)
-                        font.pixelSize: Metrics.fontSmall
+                        color: Colors.tideSecondary
+                        font.family: "Inter"
+                        font.pixelSize: Metrics.tideLabelSmall
                         elide: Text.ElideRight
                     }
                     Text {
                         text: card.modelData.messages[0].time
-                        color: Colors.alpha(Colors.text, 0.5)
-                        font.pixelSize: Metrics.fontSmall
+                        color: Colors.tideSecondary
+                        font.family: "Inter"
+                        font.pixelSize: Metrics.tideLabelSmall
                     }
                 }
 
                 Text {
                     visible: card.shownMessages.length < card.modelData.messages.length
                     text: "+" + (card.modelData.messages.length - card.shownMessages.length) + " more"
-                    color: Colors.alpha(Colors.text, 0.5)
-                    font.pixelSize: Metrics.fontSmall
+                    color: Colors.tideSecondary
+                    font.family: "Inter"
+                    font.pixelSize: Metrics.tideLabelSmall
                 }
 
                 Repeater {
@@ -377,7 +395,7 @@ ColumnLayout {
                             visible: msgRow.index > 0
                             Layout.fillWidth: true
                             implicitHeight: 1
-                            color: Colors.alpha(Colors.text, 0.08)
+                            color: card.tideBorder
                         }
 
                         RowLayout {
@@ -425,9 +443,10 @@ ColumnLayout {
                                     text: msgRow.modelData.summary
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    color: Colors.text
-                                    font.pixelSize: Metrics.fontLarge
-                                    font.bold: true
+                                    color: Colors.tideLabel
+                                    font.family: "Inter"
+                                    font.pixelSize: Metrics.tideStateLine
+                                    font.weight: Font.DemiBold
                                 }
                                 // StyledText (b, i, u, a) so maximumLineCount works.
                                 Text {
@@ -438,8 +457,9 @@ ColumnLayout {
                                     wrapMode: Text.Wrap
                                     maximumLineCount: PadState.shown ? 99999 : 3
                                     elide: Text.ElideRight
-                                    color: Colors.alpha(Colors.text, 0.7)
-                                    font.pixelSize: Metrics.fontSecondary
+                                    color: Colors.alpha(Colors.tideLabel, 0.70)
+                                    font.family: "Inter"
+                                    font.pixelSize: Metrics.tideStateLine
                                 }
                             }
                         }
@@ -476,7 +496,10 @@ ColumnLayout {
     }
 
     W.Card {
+        id: pill
         visible: root.waiting > 0
+        tide: true
+        hot: hintMa.containsMouse
         Layout.alignment: Qt.AlignRight
         implicitWidth: hintRow.implicitWidth + 20
         implicitHeight: hintRow.implicitHeight + 10
@@ -490,14 +513,15 @@ ColumnLayout {
             W.Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: Notifications.dnd ? "bell-off" : "bell"
-                size: Metrics.fontSmall
-                color: Colors.text
+                size: Metrics.tideLabelSmall
+                color: pill.hot ? Colors.tideLabel : Colors.accent
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.waiting
-                color: Colors.text
-                font.pixelSize: Metrics.fontSmall
+                color: Colors.tideLabel
+                font.family: "Inter"
+                font.pixelSize: Metrics.tideLabelSmall
             }
         }
 

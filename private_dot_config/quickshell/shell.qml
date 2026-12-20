@@ -259,6 +259,41 @@ ShellRoot {
 
         WlrLayershell.layer: WlrLayer.Overlay
 
+        // Blur behind each card, the pad's pattern (see padWin): remapped
+        // every frame so slide-in and swipe offsets stay covered.
+        Variants {
+            id: notifCardRegions
+            model: notifContent.blurCards
+            delegate: Region {
+                required property var modelData
+                property rect mappedRect: Qt.rect(0, 0, 0, 0)
+
+                function updateRect() {
+                    mappedRect = modelData.mapToItem(notifContent,
+                        Qt.rect(0, 0, modelData.width, modelData.height))
+                }
+
+                Component.onCompleted: updateRect()
+
+                x: Math.floor(mappedRect.x + notifContent.x)
+                y: Math.floor(mappedRect.y + notifContent.y)
+                width: Math.ceil(mappedRect.width)
+                height: Math.ceil(mappedRect.height)
+                radius: modelData.radius
+            }
+        }
+        FrameAnimation {
+            running: notifWin.visible
+            onTriggered: {
+                for (const region of notifCardRegions.instances)
+                    region.updateRect()
+            }
+        }
+        Region { id: notifBlurSentinel; x: 0; y: 0; width: 1; height: 1 }
+        BackgroundEffect.blurRegion: Region {
+            regions: notifCardRegions.instances.concat([notifBlurSentinel])
+        }
+
         NotificationStack {
             id: notifContent
             anchors.fill: parent
