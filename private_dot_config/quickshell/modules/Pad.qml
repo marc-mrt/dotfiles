@@ -5,6 +5,7 @@ import "../config"
 import "../services"
 import "./pad" as PadViews
 import "./pad/padLayout.js" as PadLayout
+import "./pad/columnStagger.js" as ColumnStagger
 import "./pad/tileState.js" as TileState
 import "./pad/gridWalk.js" as GridWalk
 import "./ui" as W
@@ -32,13 +33,14 @@ Item {
     // state on open and immediately close itself again.
     property bool everActive: false
 
-    // True through the exit fade and the window column's 260 ms slide-out;
-    // shell.qml keeps the window mapped until both have finished.
+    // True through the grid exit, the copies' return flights and the final
+    // scrim fade; shell.qml keeps the window mapped until all have finished.
     readonly property bool fading: stage.opacity > 0 || columnHold.running
+        || desktopScrim.opacity > 0
 
     Timer {
         id: columnHold
-        interval: 340
+        interval: ColumnStagger.HOLD_MS
     }
 
     // Live card targets for shell.qml's blur regions. `card` remains the
@@ -274,6 +276,31 @@ Item {
             const pos = source.mapToItem(root, 0, 0)
             pane.openFrom({ x: pos.x, y: pos.y, width: source.width, height: source.height },
                 id, source.label, source.icon)
+        }
+    }
+
+    // Covers the real windows while their live copies fly out. It stays
+    // fully dark through every return flight, then fades before the unmap.
+    // Deliberately no blur: the copies must register pixel-on with the real
+    // windows at both endpoints, and blurring the whole desktop would only
+    // soften that comparison and wash out the grid behind the cards.
+    Rectangle {
+        id: desktopScrim
+        anchors.fill: parent
+        color: "black"
+        opacity: PadState.shown ? 0.68 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            SequentialAnimation {
+                PauseAnimation {
+                    duration: PadState.shown ? 0 : ColumnStagger.EXIT_SPAN_MS
+                }
+                NumberAnimation {
+                    duration: PadState.shown
+                        ? ColumnStagger.SCRIM_ENTRY_FADE_MS : ColumnStagger.SCRIM_FADE_MS
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
     }
 
@@ -516,13 +543,12 @@ Item {
         }
     }
 
-    // Outside stage: the column keeps sliding after the grid's short exit
+    // Outside stage: live copies keep flying after the grid's short exit
     // fade, and the tray remains above both the pane and search scrim.
     PadViews.WindowColumn {
         id: windowColumn
-        x: 12
-        width: Metrics.tideThumbWidth
-        height: root.height
+        anchors.fill: parent
+        screenName: root.Window.screen ? root.Window.screen.name : ""
         z: 80
     }
     PadViews.TrayRow {
