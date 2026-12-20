@@ -31,12 +31,6 @@ QtObject {
             setOpacity(address, props[i], String(values[i]) + (override ? " override" : ""))
     }
 
-    // Saved [active, inactive, fullscreen] alpha of a hidden window.
-    function savedFor(address) {
-        const item = hidden.find(h => h.address === address)
-        return item ? item.values : [1, 1, 1]
-    }
-
     function hideMonitor(clients, monitorId, callback) {
         restoreTimer.stop()
         restoring = false
@@ -103,9 +97,23 @@ QtObject {
         const addresses = hidden
         hidden = []
         restoring = false
-        for (const item of addresses) {
+        for (const item of addresses)
             setWindowOpacity(item.address, item.values, false)
-            setOpacity(item.address, "no_anim", "unset")
+        // Hyprland's fade from 0 and its focus dim transition would play
+        // after the copies are gone; keep animations off until they settle.
+        animRelease.addresses = animRelease.addresses.concat(addresses.map(i => i.address))
+        animRelease.restart()
+    }
+
+    property Timer animRelease: Timer {
+        property var addresses: []
+        interval: 800
+        onTriggered: {
+            if (root.hidden.length > 0)
+                return
+            for (const address of addresses)
+                root.setOpacity(address, "no_anim", "unset")
+            addresses = []
         }
     }
 

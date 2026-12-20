@@ -20,17 +20,16 @@ function monitorAddresses(clients, monitorId) {
     return out
 }
 
-// How the real window looked before the pad took focus, so its copy can
-// start (and end) with the same alpha and dim. `saved` is the window's
-// [active, inactive, fullscreen] alpha snapshot, which Hyprland multiplies
-// with its global alpha.
-function restingLook(active, saved, o) {
-    if (active)
-        return { alpha: saved[0], dim: 0 }
-    return {
-        alpha: saved[1] * o.inactiveOpacity,
-        dim: o.dimInactive ? o.dimStrength : 0
-    }
+// Darkening of an opaque copy so it matches its real window at the real
+// rect: the window that had focus is shown as is, the others carry
+// Hyprland's inactive dim and alpha over the wallpaper.
+// shortcut: one shade measured live (real inactive window 162 vs raw copy
+// 183 mean luma, dim_strength 0.3, inactive_opacity 0.82), re-measure if
+// those options change.
+var INACTIVE_SHADE = 0.12
+
+function restingShade(active) {
+    return active ? 0 : INACTIVE_SHADE
 }
 
 function allAddresses(clients) {

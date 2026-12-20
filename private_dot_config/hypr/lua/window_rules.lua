@@ -60,6 +60,10 @@ hl.window_rule({
     border_size = 0,   -- not no_border, which this parser rejects
     rounding    = 0,
     no_anim     = true,
+    -- The pad loses focus while closing (focus goes back to the window it
+    -- covered); inactive dim/alpha would darken its window copies.
+    no_dim      = true,
+    opacity     = "1.0 override 1.0 override",
 })
 
 -- Switcher and Lutris set no blur region: without this, whole screen blur.
