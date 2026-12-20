@@ -7,7 +7,7 @@ const ctx = vm.createContext({})
 const src = fs.readFileSync(new URL("./windowOpacity.js", import.meta.url), "utf8")
 vm.runInContext(src.replace(/^\.pragma.*$/m, ""), ctx)
 const { allAddresses, snapshotBatch, parseSnapshots,
-  mergeHidden, monitorAddresses, restingLook } = ctx
+  mergeHidden, monitorAddresses, restingShade } = ctx
 
 const win = (address, wsId, extra = {}) => ({
   address,
@@ -35,15 +35,10 @@ assert.deepEqual([...monitorAddresses([onMon("0x1", 1, 1), onMon("0x2", 2, 1),
   onMon("0x3", 3, 0), onMon("0x4", 2, 1, ), win("0x5", 2, { monitor: 1, pinned: true })], 1)],
   ["0x1", "0x2", "0x4"])
 
-// A copy at the window's real rect must look like the real window did:
-// the active one plain, the others dimmed and at inactive alpha, where a
-// window's own alpha multiplies the global inactive alpha.
-const opts = { dimInactive: true, dimStrength: 0.3, inactiveOpacity: 0.82 }
-assert.deepEqual({ ...restingLook(true, [1, 1, 1], opts) }, { alpha: 1, dim: 0 })
-assert.deepEqual({ ...restingLook(false, [1, 1, 1], opts) }, { alpha: 0.82, dim: 0.3 })
-assert.deepEqual({ ...restingLook(false, [1, 0.9, 1], opts) }, { alpha: 0.9 * 0.82, dim: 0.3 })
-assert.deepEqual({ ...restingLook(false, [1, 1, 1], { ...opts, dimInactive: false }) },
-  { alpha: 0.82, dim: 0 })
+// A copy at the window's real rect is shaded only when its window was
+// inactive (dimmed) before the pad took focus.
+assert.equal(restingShade(true), 0)
+assert.ok(restingShade(false) > 0 && restingShade(false) < 1)
 
 // Startup recovery is broader than the hide plan: every real client may have
 // been left transparent by a reload/crash, including a pinned one.

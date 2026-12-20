@@ -84,10 +84,8 @@ Item {
             root.groups = []
             return
         }
-        // Hide before delegates are created: their first frame can then cover
-        // the source rect without a real window showing through the copy.
-        // The window that had focus before the pad took it: its copy starts
-        // undimmed, every other copy at the inactive look.
+        // The window that had focus before the pad took it: focus returns to
+        // it on close, so its copy lands undimmed.
         let best = null
         for (const c of root.clients) {
             if (c.class !== "org.quickshell" && c.workspace
@@ -96,41 +94,61 @@ Item {
                 best = c
         }
         root.activeAddress = best ? best.address : ""
-        PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id, function() {
+        // Same grouping, filter and stable reading order as the switcher;
+        // its selection/visibility state deliberately stays untouched.
+        root.groups = SwitcherState._buildGroups(root.clients)
+        // Only the first snapshot after opening flies; later refreshes
+        // (a workspace appearing, a focus change) rebuild the delegates,
+        // which must then sit in their slots instead of flying again.
+        if (!root.flown) {
+            root.flown = true
+            settleTimer.restart()
+        }
+        // Hide only once the copies show their first captured frame:
+        // hiding first left a frame or two of bare wallpaper.
+        hideGate.tries = 0
+        hideGate.restart()
+    }
+
+    Timer {
+        id: hideGate
+        property int tries: 0
+        interval: 16
+        repeat: true
+        onTriggered: {
             if (!PadState.shown) {
-                root.groups = []
+                stop()
                 return
             }
-            // Same grouping, filter and stable reading order as the switcher;
-            // its selection/visibility state deliberately stays untouched.
-            root.groups = SwitcherState._buildGroups(root.clients)
-            // Only the first snapshot after opening flies; later refreshes
-            // (a workspace appearing, a focus change) rebuild the delegates,
-            // which must then sit in their slots instead of flying again.
-            if (!root.flown) {
-                root.flown = true
-                settleTimer.restart()
-            }
-        })
+            // ~150 ms cap: a window that never delivers a frame must not keep
+            // every other real window visible under its copy.
+            const cards = root.thumbnailCards
+            if (++tries < 10 && (cards.length < root.copies.length
+                    || !cards.every(c => c && c.ready)))
+                return
+            stop()
+            PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id, () => {})
+        }
     }
 
     property string activeAddress: ""
-    // Hyprland's inactive look, read once: copies must match it at the real
-    // window rect or they flash brighter than the window they replace.
-    property var lookOpts: ({ dimInactive: false, dimStrength: 0, inactiveOpacity: 1 })
+    // Set shortly after the real windows are back: the copies then clear, so
+    // the pad's last frame before unmap is empty. Wayland shows a remapped
+    // surface's old buffer for a few frames, which flashed last close's
+    // copies on the next open.
+    property bool drained: false
 
-    Process {
-        command: ["hyprctl", "--batch", "-j", "getoption decoration:dim_inactive;"
-            + "getoption decoration:dim_strength;getoption decoration:inactive_opacity"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const rows = WindowOpacity.parseSnapshots(text)
-                if (rows.length === 3)
-                    root.lookOpts = { dimInactive: rows[0].bool === true,
-                        dimStrength: rows[1].float, inactiveOpacity: rows[2].float }
-            }
+    Connections {
+        target: PadWindowOpacity
+        function onRestoringChanged() {
+            if (!PadWindowOpacity.restoring && !PadState.shown)
+                drainTimer.restart()
         }
+    }
+    Timer {
+        id: drainTimer
+        interval: 80
+        onTriggered: root.drained = !PadState.shown
     }
 
     // True once the open flight is over: new delegates start in their slot.
@@ -163,6 +181,8 @@ Item {
         function onShownChanged() {
             root.flown = false
             root.settled = false
+            root.drained = false
+            drainTimer.stop()
             settleTimer.stop()
             if (PadState.shown) {
                 // A snapshot equal to the last one would not reset the
@@ -359,14 +379,14 @@ Item {
 
                 // At the real rect a flying copy wears the window's own alpha
                 // and dim, easing to plain as it lands in its slot.
-                readonly property var look: WindowOpacity.restingLook(
-                    thumb.modelData.client.address === root.activeAddress,
-                    PadWindowOpacity.savedFor(thumb.modelData.client.address),
-                    root.lookOpts)
+                // On open the pad already holds focus, so every real window
+                // is inactive; on close focus is back on activeAddress.
+                readonly property real shade: WindowOpacity.restingShade(
+                    !PadState.shown
+                    && thumb.modelData.client.address === root.activeAddress)
                 // Copies that never fly appear and fade with their entry.
-                opacity: thumb.modelData.flies
-                    ? thumb.look.alpha + (1 - thumb.look.alpha) * thumb.flight
-                    : PadState.shown ? 1 : 0
+                opacity: root.drained ? 0
+                    : thumb.modelData.flies || PadState.shown ? 1 : 0
                 Behavior on opacity {
                     enabled: !thumb.modelData.flies
                     SequentialAnimation {
@@ -414,7 +434,10 @@ Item {
                     }
                 }
 
+                readonly property bool ready: !thumb.modelData.flies || capture.hasContent
+
                 ScreencopyView {
+                    id: capture
                     anchors.fill: parent
                     live: true
                     captureSource: Hypr.waylandHandle(
@@ -424,7 +447,7 @@ Item {
                     anchors.fill: parent
                     color: "black"
                     opacity: thumb.modelData.flies
-                        ? thumb.look.dim * (1 - thumb.flight) : 0
+                        ? thumb.shade * (1 - thumb.flight) : 0
                 }
 
                 // Switcher-style footer: icon + title, only when the slot is
