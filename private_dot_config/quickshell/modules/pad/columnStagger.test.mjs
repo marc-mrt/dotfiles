@@ -8,43 +8,16 @@ import vm from "node:vm"
 const ctx = vm.createContext({})
 const src = fs.readFileSync(new URL("./columnStagger.js", import.meta.url), "utf8")
 vm.runInContext(src.replace(/^\.pragma.*$/m, ""), ctx)
-const { entryDelay, exitDelay, exitTotal, mapClientRect, interpolateRect,
-  workspaceBounds, planList } = ctx
+const { mapClientRect, interpolateRect, workspaceBounds, planList } = ctx
 
-// Entry delay: top slot starts first after the source hold, the cascade
-// steps down, and its cap bounds even a busy workspace.
-assert.equal(entryDelay(0), 0)
-assert.ok(entryDelay(1) > entryDelay(0), "cascade grows with index")
-assert.equal(entryDelay(7), entryDelay(6), "cap: extra slots stop pushing later")
-assert.ok(entryDelay(99) <= ctx.ENTRY_MAX_MS, "cap bounds the cascade")
-
-// Exit: reversed cascade (bottom slot leaves first), single slot immediate.
-assert.equal(exitDelay(0, 1), 0)
-const n = 4
-const delays = Array.from({ length: n }, (_, i) => exitDelay(i, n))
-assert.equal(delays[n - 1], 0, "last slot leaves first")
-assert.ok(delays[0] > delays[n - 1], "first slot leaves last")
-for (let i = 1; i < n; i++)
-  assert.ok(delays[i - 1] > delays[i], `reversed order at ${i}: ${delays}`)
-
-// Hard deadline: every return flight finishes before the entries start their
-// exit fade, and the close hold keeps the pad mapped through both phases.
-assert.ok(ctx.ENTRY_HOLD_MS >= 100,
-  "source pose survives long enough for the first captured frame")
-// r6 (Marc): each direction 100 ms shorter than r4 (open 620, close 460).
-assert.equal(ctx.ENTRY_HOLD_MS + ctx.ENTRY_MAX_MS + ctx.SLIDE_MS, 520)
-assert.equal(ctx.EXIT_SPAN_MS + ctx.ENTRY_FADE_MS, 360)
-assert.ok(ctx.HOLD_MS >= ctx.EXIT_SPAN_MS + ctx.ENTRY_FADE_MS + 20)
-for (const count of [1, 2, 3, 4, 5, 8, 12, 30]) {
-  const total = exitTotal(count)
-  assert.ok(total <= ctx.EXIT_SPAN_MS,
-    `count ${count}: total ${total} must fit the return-flight span`)
-  assert.ok(total >= ctx.SLIDE_MS, `count ${count}: total ${total} keeps the full slide`)
-}
-
-// Monotonic: more windows never make the exit slower than a smaller count.
-assert.ok(exitTotal(30) >= exitTotal(1), "cascade never reverses at the cap")
-assert.ok(exitTotal(30) <= exitTotal(4) + 1, "cap keeps big counts inside the hold")
+// r7 (Marc): two sequential phases of 100 ms each way. Open: copies fly
+// into the list, then the grid fades in. Close: the grid fades out, then
+// the copies fly back; the real windows return only after that.
+assert.equal(ctx.SLIDE_MS, 100)
+assert.equal(ctx.FADE_MS, 100)
+assert.equal(ctx.EXIT_SPAN_MS, ctx.FADE_MS + ctx.SLIDE_MS)
+// The close hold outlives the restore plus the copies' drain.
+assert.ok(ctx.HOLD_MS >= ctx.EXIT_SPAN_MS + 100)
 
 // Hyprland client and monitor coordinates are already logical layout units.
 // Remove the monitor origin, but never divide them by the output scale again:
