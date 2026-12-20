@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../config"
 import "../../../services"
+import ".." // TideRow lives beside the other panel bodies
 import "../../ui" as W
 
-// Tab content only — embedded inline in the pad panel
-// (see modules/pad/Pane.qml), chrome lives in its wrapper.
+// Panel body behind the Wi-Fi tile, drawn in SoundPanel's row language
+// (TideRow): a header row carrying the power toggle, a PageBar switching
+// Nearby/Known, and the two inline password prompts.
 ColumnLayout {
     id: root
-    spacing: Metrics.panelSpacing
+    spacing: 24
 
     // SSID of the network whose inline password prompt is open ("" = none).
     property string pwPromptSsid: ""
@@ -26,16 +28,27 @@ ColumnLayout {
     // The revealed password shouldn't outlive the tab that asked for it.
     Component.onDestruction: Network.revealed = ({ uuid: "", psk: "" })
 
-    W.TabHeader {
-        title: "Wi-Fi"
+    // Header row in Sound's "Volume …50%" shape: title left, control right.
+    RowLayout {
+        Layout.fillWidth: true
+        Text {
+            Layout.fillWidth: true
+            text: "Wi-Fi"
+            color: Colors.tideLabel
+            font.family: "Inter"
+            font.pixelSize: 20
+        }
         W.Toggle {
             checked: Network.wifiEnabled
             onToggled: Network.toggleWifi()
         }
     }
 
-    W.Section {
+    ColumnLayout {
         visible: Network.wifiEnabled
+        Layout.fillWidth: true
+        spacing: 10
+
         W.PageBar {
             id: pages
             model: ["Nearby", "Known"]
@@ -45,7 +58,7 @@ ColumnLayout {
         ColumnLayout {
             visible: pages.current === 0
             Layout.fillWidth: true
-            spacing: Metrics.panelSectionListSpacing
+            spacing: 10
 
             Repeater {
                 model: Network.networks
@@ -55,9 +68,10 @@ ColumnLayout {
                     // Looked up once per row; read by the click handler and the lock icon.
                     readonly property string savedUuid: Network.knownUuid(modelData.ssid)
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 4
 
-                    W.ListRow {
+                    TideRow {
+                        Layout.fillWidth: true
                         icon: entry.modelData.signal >= 70 ? "wifi"
                             : entry.modelData.signal >= 45 ? "wifi-high"
                             : entry.modelData.signal >= 20 ? "wifi-low" : "wifi-zero"
@@ -65,16 +79,15 @@ ColumnLayout {
                         // as a cutout of one shape — same treatment as the
                         // overview chip (StatusChip's iconBack).
                         iconBack: "wifi"
-                        glyphColor: entry.modelData.active ? Colors.accent : Colors.text
                         label: entry.modelData.ssid
-                        labelColor: entry.modelData.active ? Colors.accent : Colors.text
-                        status: entry.modelData.active ? ""
+                        active: entry.modelData.active
+                        sub: entry.modelData.active ? ""
                             : entry.modelData.secured ? "Secured" : "Open"
                         // Same action preview as the bluetooth device rows —
                         // Disconnect in destructive red once hovering would
                         // drop the connection.
-                        statusHover: entry.modelData.active ? "Disconnect" : "Connect"
-                        statusHoverColor: entry.modelData.active
+                        subHover: entry.modelData.active ? "Disconnect" : "Connect"
+                        subHoverColor: entry.modelData.active
                             ? Colors.destructive : Colors.accent
                         onClicked: {
                             if (entry.modelData.active)
@@ -90,8 +103,8 @@ ColumnLayout {
                             visible: entry.modelData.secured
                             // lock-check when a saved profile holds the password
                             name: entry.savedUuid.length > 0 ? "lock-keyhole" : "lock"
-                            color: Colors.alpha(Colors.text, 0.5)
-                            size: Metrics.fontSecondary
+                            color: Colors.alpha(Colors.tideSecondary, 0.8)
+                            size: 20
                         }
                     }
 
@@ -109,15 +122,16 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: 34
                             radius: Metrics.radiusControl
-                            color: Colors.base
+                            color: Colors.alpha(Colors.tideLabel, 0.06)
                             TextInput {
                                 id: pwInput
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 8
                                 verticalAlignment: TextInput.AlignVCenter
-                                color: Colors.text
-                                font.pixelSize: Metrics.fontBody
+                                color: Colors.tideLabel
+                                font.family: "Inter"
+                                font.pixelSize: 15
                                 echoMode: TextInput.Password
                                 clip: true
                                 focus: root.pwPromptSsid === entry.modelData.ssid
@@ -150,8 +164,9 @@ ColumnLayout {
                             Text {
                                 anchors.centerIn: parent
                                 text: "Connect"
-                                color: Colors.base
-                                font.pixelSize: Metrics.fontSecondary
+                                color: Colors.tideFillTop
+                                font.family: "Inter"
+                                font.pixelSize: 15
                             }
                             MouseArea {
                                 id: connectMa
@@ -175,7 +190,7 @@ ColumnLayout {
         ColumnLayout {
             visible: pages.current === 1
             Layout.fillWidth: true
-            spacing: Metrics.panelSectionListSpacing
+            spacing: 10
 
             Repeater {
                 model: Network.known
@@ -184,26 +199,28 @@ ColumnLayout {
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 4
 
-                    W.ListRow {
+                    TideRow {
+                        Layout.fillWidth: true
                         icon: "wifi"
-                        glyphColor: saved.modelData.active ? Colors.accent : Colors.text
                         label: saved.modelData.name
-                        labelColor: saved.modelData.active ? Colors.accent : Colors.text
-                        status: saved.modelData.active ? ""
+                        active: saved.modelData.active
+                        sub: saved.modelData.active ? ""
                             : saved.modelData.autoconnect ? "Auto" : "Manual"
 
                         // Dimmed rather than hidden at the ends, so the
                         // controls stay in columns down the list.
                         W.IconButton {
                             icon: "chevron-up"
+                            glyphColor: Colors.tideSecondary
                             enabled: saved.index > 0
                             opacity: enabled ? 1 : 0.3
                             onClicked: Network.move(saved.modelData.uuid, -1)
                         }
                         W.IconButton {
                             icon: "chevron-down"
+                            glyphColor: Colors.tideSecondary
                             enabled: saved.index < Network.known.length - 1
                             opacity: enabled ? 1 : 0.3
                             onClicked: Network.move(saved.modelData.uuid, 1)
@@ -215,6 +232,7 @@ ColumnLayout {
                         W.IconButton {
                             readonly property bool open: root.pskRowUuid === saved.modelData.uuid
                             icon: open ? "eye-off" : "eye"
+                            glyphColor: Colors.tideSecondary
                             onClicked: {
                                 if (!open)
                                     Network.revealPassword(saved.modelData.uuid)
@@ -249,15 +267,16 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: 34
                             radius: Metrics.radiusControl
-                            color: Colors.base
+                            color: Colors.alpha(Colors.tideLabel, 0.06)
                             TextInput {
                                 id: pskInput
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 8
                                 verticalAlignment: TextInput.AlignVCenter
-                                color: Colors.text
-                                font.pixelSize: Metrics.fontBody
+                                color: Colors.tideLabel
+                                font.family: "Inter"
+                                font.pixelSize: 15
                                 clip: true
                                 focus: root.pskRowUuid === saved.modelData.uuid
                                 text: Network.revealed.uuid === saved.modelData.uuid ? Network.revealed.psk : ""
@@ -274,8 +293,9 @@ ColumnLayout {
                             Text {
                                 anchors.centerIn: parent
                                 text: "Save"
-                                color: Colors.base
-                                font.pixelSize: Metrics.fontSecondary
+                                color: Colors.tideFillTop
+                                font.family: "Inter"
+                                font.pixelSize: 15
                             }
                             MouseArea {
                                 id: saveMa
