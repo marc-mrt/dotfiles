@@ -83,9 +83,17 @@ Item {
             root.groups = []
             return
         }
-        // Same grouping, filter and stable reading order as the switcher;
-        // its selection/visibility state deliberately stays untouched.
-        root.groups = SwitcherState._buildGroups(root.clients)
+        // Hide before delegates are created: their first frame can then cover
+        // the source rect without a real window showing through the copy.
+        PadWindowOpacity.hideWorkspace(root.clients, root.workspaceId, function() {
+            if (!PadState.shown) {
+                root.groups = []
+                return
+            }
+            // Same grouping, filter and stable reading order as the switcher;
+            // its selection/visibility state deliberately stays untouched.
+            root.groups = SwitcherState._buildGroups(root.clients)
+        })
     }
 
     function activate(address) {
@@ -105,7 +113,15 @@ Item {
         function onShownChanged() {
             if (PadState.shown)
                 root.refresh()
+            else
+                PadWindowOpacity.restoreAfter(ColumnStagger.EXIT_SPAN_MS)
         }
+    }
+
+    // A hot reload while open recreates this view without a shown edge.
+    Component.onCompleted: {
+        if (PadState.shown)
+            root.refresh()
     }
 
     Connections {
@@ -169,9 +185,8 @@ Item {
                 hot: ma.containsMouse || ma.pressed
 
                 // The entries are the list's own surface, not part of the
-                // grid's exit pop: they appear with the pad and fade out in
-                // step with the desktop scrim once the copies have flown
-                // back (same pause, same fade).
+                // grid's exit pop: they appear with the pad and fade only
+                // once the copies have flown back.
                 opacity: PadState.shown ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity {
@@ -182,7 +197,7 @@ Item {
                         }
                         NumberAnimation {
                             duration: PadState.shown
-                                ? 0 : ColumnStagger.SCRIM_FADE_MS
+                                ? 0 : ColumnStagger.ENTRY_FADE_MS
                             easing.type: Easing.OutCubic
                         }
                     }
