@@ -6,6 +6,7 @@ import "../services"
 import "./pad" as PadViews
 import "./pad/padLayout.js" as PadLayout
 import "./pad/tileState.js" as TileState
+import "./pad/gridWalk.js" as GridWalk
 import "./ui" as W
 
 // Pad content — the Tide grid: a big clock + date above a centred 2x2
@@ -13,17 +14,11 @@ import "./ui" as W
 // straight over the desktop with no slab behind. Geometry comes from the
 // screen (modules/pad/padLayout.js, tokens in config/Metrics.qml); the
 // power rail (modules/pad/Rail.qml) and shortcut strip (modules/pad/Strip.qml)
-// sit in the rects it computes.
-// Window/positioning chrome lives in shell.qml. Until the in-grid panels
-// land, a tile click (or typing, which opens search) shows today's overview
-// card centred over the dimmed grid. Notifications live entirely outside the
-// pad (see modules/NotificationStack.qml).
+// sit in the rects it computes. A tile or strip shortcut morphs into Pane;
+// typing puts Search over a dimmed grid. Window/positioning chrome lives in
+// shell.qml. Notifications live outside the pad (NotificationStack.qml).
 Item {
     id: root
-
-    // Search is the only tab that needs more room than a collapsed widget.
-    readonly property real cardWidth: PanelState.inlineOpen === "search"
-        ? Metrics.padSearchWidth : Metrics.padWidth
 
     // Close as soon as the compositor gives focus to anything else. This
     // only became necessary once the pad turned into a real toplevel
@@ -40,8 +35,19 @@ Item {
     // True from the first frame of the open pop until the exit fade has
     // finished; shell.qml keeps the window mapped for exactly that long.
     readonly property bool fading: stage.opacity > 0
-    // Blur region target (shell.qml): the whole cluster for now.
+
+    // Live card targets for shell.qml's blur regions. `card` remains the
+    // always-live cluster target used by unit 1; the other arrays contain
+    // actual card Items (including the hidden brightness card when absent),
+    // and paneItem/searchItem remain live while their overlays are hidden.
     property alias card: cluster
+    readonly property var tiles: tileRepeater.count === 4
+        ? [tileRepeater.itemAt(0), tileRepeater.itemAt(1),
+           tileRepeater.itemAt(2), tileRepeater.itemAt(3)] : []
+    property alias railItems: rail.cards
+    property alias stripItems: strip.cards
+    property alias paneItem: pane
+    property alias searchItem: searchCard
 
     // Grid geometry, computed from the screen. rail/strip are exposed for
     // the units that draw them.
@@ -52,6 +58,107 @@ Item {
         contentLeft: Metrics.tideContentLeft })
     readonly property var railRect: root.layout.rail
     readonly property var stripRect: root.layout.strip
+
+    property string focusedId: ""
+
+    function gridCards() {
+        return root.tiles.concat(root.railItems, root.stripItems)
+            .filter(item => item && item.visible)
+    }
+
+    function gridRects() {
+        return root.gridCards().map(item => {
+            const pos = item.mapToItem(root, 0, 0)
+            return { id: item.gridId, x: pos.x, y: pos.y, w: item.width, h: item.height }
+        })
+    }
+
+    function sourceItem(id) {
+        const cards = root.gridCards()
+        for (let i = 0; i < cards.length; ++i) {
+            if (cards[i].gridId === id)
+                return cards[i]
+        }
+        return null
+    }
+
+    function walkGrid(direction) {
+        const rects = root.gridRects()
+        if (rects.length > 0)
+            root.focusedId = GridWalk.walk(rects, root.focusedId, direction)
+    }
+
+    function activateFocused() {
+        const item = root.sourceItem(root.focusedId)
+        if (!item)
+            return
+        if (root.tiles.indexOf(item) !== -1)
+            PanelState.toggleInline(item.gridId)
+        else if (root.railItems.indexOf(item) !== -1)
+            rail.activate(item.gridId)
+        else
+            strip.activate(item.gridId)
+    }
+
+    function moveSelection(delta) {
+        if (PanelState.inlineOpen === "search") {
+            if (searchLoader.item)
+                searchLoader.item.moveSelection(delta)
+        } else if (PanelState.inlineOpen !== "") {
+            pane.moveSelection(delta)
+        } else {
+            root.walkGrid(delta < 0 ? "up" : "down")
+        }
+    }
+
+    function nudge(delta) {
+        if (PanelState.inlineOpen === "search")
+            return false
+        if (PanelState.inlineOpen !== "")
+            return pane.nudge(delta)
+        if (root.focusedId === "brightness") {
+            const slider = root.sourceItem("brightness")
+            if (slider) {
+                slider.nudge(delta)
+                return true
+            }
+        }
+        root.walkGrid(delta < 0 ? "left" : "right")
+        return true
+    }
+
+    function activateSelected() {
+        if (PanelState.inlineOpen === "search") {
+            if (searchLoader.item)
+                searchLoader.item.activateSelected()
+        } else if (PanelState.inlineOpen !== "") {
+            pane.activateSelected()
+        } else {
+            root.activateFocused()
+        }
+    }
+
+    function escapePressed() {
+        // During the return flight a second Esc must not close the pad.
+        if (pane.closing)
+            return
+        if (PanelState.inlineOpen !== "")
+            PanelState.close()
+        else
+            PadState.close()
+    }
+
+    function revealSearchSelection() {
+        const view = searchLoader.item
+        if (!view || !searchFlick.interactive)
+            return
+        const top = view.selectionY
+        const bottom = top + view.selectionHeight
+        if (top < searchFlick.contentY)
+            searchFlick.contentY = top
+        else if (bottom > searchFlick.contentY + searchFlick.height)
+            searchFlick.contentY = bottom - searchFlick.height
+    }
 
     // State line per tile (index = Repeater order: Bluetooth, Network, Sound, System).
     function tileState(i) {
@@ -81,15 +188,13 @@ Item {
 
     // Back to the bare grid. Runs once the exit fade is over (and again on
     // open, for a pad reopened mid-fade) rather than the moment the pad
-    // closes, so nothing collapses under the fade.
+    // closes, so nothing collapses under the fade. Keyboard focus starts
+    // empty on every open and every return from a panel/search.
     function reset() {
         PanelState.close()
         keyCatcher.text = ""
-    }
-
-    // Forward a key to the open legacy card; no-op (undefined) when none.
-    function legacyCall(name, arg) {
-        return legacy.item ? legacy.item[name](arg) : undefined
+        root.focusedId = ""
+        pane.reset()
     }
 
     readonly property bool windowActive: root.Window.active
@@ -124,10 +229,29 @@ Item {
     Connections {
         target: PanelState
         function onInlineOpenChanged() {
-            if (PanelState.inlineOpen !== "search" && PadState.searchQuery !== "") {
+            const id = PanelState.inlineOpen
+            if (id !== "search" && PadState.searchQuery !== "") {
                 PadState.searchQuery = ""
                 keyCatcher.text = ""
             }
+            root.focusedId = ""
+            if (id === "") {
+                pane.close()
+                return
+            }
+            if (id === "search") {
+                pane.reset()
+                return
+            }
+            const source = root.sourceItem(id)
+            if (!source) {
+                pane.reset()
+                PanelState.close()
+                return
+            }
+            const pos = source.mapToItem(root, 0, 0)
+            pane.openFrom({ x: pos.x, y: pos.y, width: source.width, height: source.height },
+                id, source.label, source.icon)
         }
     }
 
@@ -143,13 +267,11 @@ Item {
         id: keyCatcher
         visible: false
         focus: PadState.shown
-        Keys.onEscapePressed: PadState.close()
-        Keys.onUpPressed: root.legacyCall("moveSelection", -1)
-        Keys.onDownPressed: root.legacyCall("moveSelection", 1)
-        // Sliders and page bars in the open tab; unhandled (search, no
-        // tab) falls through to plain cursor movement.
-        Keys.onLeftPressed: (event) => event.accepted = root.legacyCall("nudge", -1) === true
-        Keys.onRightPressed: (event) => event.accepted = root.legacyCall("nudge", 1) === true
+        Keys.onEscapePressed: root.escapePressed()
+        Keys.onUpPressed: root.moveSelection(-1)
+        Keys.onDownPressed: root.moveSelection(1)
+        Keys.onLeftPressed: (event) => event.accepted = root.nudge(-1) === true
+        Keys.onRightPressed: (event) => event.accepted = root.nudge(1) === true
         // A notification selection (Tab, below) takes over Enter the same
         // way it takes over Backspace/Delete — whichever thing Tab last
         // pointed at is what the other keys act on.
@@ -157,7 +279,7 @@ Item {
             if (Notifications.selectedGroupId !== -1)
                 Notifications.activateSelected()
             else
-                root.legacyCall("activateSelected")
+                root.activateSelected()
         }
         // Tab/Shift+Tab cycle the notification stack rather than doing
         // normal focus-chain traversal, since this is the only focusable
@@ -216,8 +338,6 @@ Item {
             width: root.layout.clock.width
             height: root.layout.clock.height
             spacing: 4
-            opacity: legacy.active ? 0.35 : 1
-            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -244,12 +364,11 @@ Item {
             width: root.layout.cluster.width
             height: root.layout.cluster.height
             property real radius: Metrics.tideRadiusTile
-            opacity: legacy.active ? 0.35 : 1
-            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+            opacity: pane.gridOpacity
+            Behavior on opacity { NumberAnimation { duration: 120 } }
 
             Repeater {
-                // `panel` is the legacy tab each tile opens until in-grid
-                // panels land.
+                id: tileRepeater
                 model: [
                     { icon: "bluetooth", label: "Bluetooth", panel: "bluetooth" },
                     { icon: "wifi-high", label: "Network", panel: "network" },
@@ -259,6 +378,7 @@ Item {
                 W.Tile {
                     required property var modelData
                     required property int index
+                    property string gridId: modelData.panel
                     x: (index % 2) * (Metrics.tideTileSide + Metrics.tideGap)
                     y: Math.floor(index / 2) * (Metrics.tideTileSide + Metrics.tideGap)
                     width: Metrics.tideTileSide
@@ -267,6 +387,7 @@ Item {
                     label: modelData.label
                     stateText: root.tileState(index)
                     barValue: index === 2 ? (Audio.muted ? 0 : Audio.volume / 100) : -1
+                    focused: root.focusedId === gridId
                     onClicked: PanelState.toggleInline(modelData.panel)
 
                     PadViews.SysReadout {
@@ -285,52 +406,92 @@ Item {
 
         // The power rail beside the cluster and the shortcut strip below
         // it (units C): own components, laid out from padLayout.js. They
-        // dim with the grid while a legacy panel is open so they never
-        // compete with the card.
+        // fade with the cluster while a panel morphs above them.
         PadViews.Rail {
+            id: rail
             x: root.railRect.x
             y: root.railRect.y
             width: root.railRect.width
             height: root.railRect.height
-            opacity: legacy.active ? 0.35 : 1
-            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+            focusedId: root.focusedId
+            opacity: pane.gridOpacity
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
         PadViews.Strip {
+            id: strip
             x: root.stripRect.x
             y: root.stripRect.y
-            opacity: legacy.active ? 0.35 : 1
-            Behavior on opacity { NumberAnimation { duration: Metrics.durationFast } }
+            focusedId: root.focusedId
+            opacity: pane.gridOpacity
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
 
-        // Today's overview card, only while a tab or search is open:
-        // centred over the dimmed grid. Replaced by in-grid panels later.
-        Loader {
-            id: legacy
-            active: PanelState.inlineOpen !== ""
-            anchors.centerIn: parent
-            width: root.cardWidth
-            sourceComponent: W.Card {
-                function moveSelection(d) { overviewView.moveSelection(d) }
-                function nudge(d) { return overviewView.nudge(d) }
-                function activateSelected() { overviewView.activateSelected() }
-                height: overviewView.implicitHeight + Metrics.padPaddingTop + Metrics.padPadding
-                radius: Metrics.radiusLarge
-                // Accent border = "this surface has the compositor's focus",
-                // which the pad genuinely does (shell.qml).
-                accented: true
+        PadViews.Pane {
+            id: pane
+            panelRect: root.layout.panel
+        }
 
-                // Click on empty card space: step back to the bare grid.
-                MouseArea {
+        // Search is a separate centred card, never a morphing pane. The
+        // scrim dims the whole grid and a click outside returns to it.
+        Item {
+            id: searchOverlay
+            anchors.fill: parent
+            z: 60
+            property bool open: PanelState.inlineOpen === "search"
+            visible: open || opacity > 0
+            opacity: open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(0, 0, 0, 0.45)
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: PanelState.close()
+            }
+
+            W.Card {
+                id: searchCard
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height * 0.24
+                width: Metrics.padSearchWidth
+                height: 440
+                visible: searchOverlay.visible
+                tide: true
+                radius: Metrics.tideRadiusPanel
+                scale: searchOverlay.open ? 1 : 0.96
+                transformOrigin: Item.Center
+                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+                MouseArea { anchors.fill: parent }
+
+                Flickable {
+                    id: searchFlick
                     anchors.fill: parent
-                    onClicked: PanelState.close()
-                }
-                PadViews.Overview {
-                    id: overviewView
-                    x: Metrics.padPadding
-                    y: Metrics.padPaddingTop
-                    width: parent.width - Metrics.padPadding * 2
+                    anchors.margins: 24
+                    clip: true
+                    contentWidth: width
+                    contentHeight: searchLoader.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentHeight > height
+
+                    Loader {
+                        id: searchLoader
+                        width: searchFlick.width
+                        height: item ? item.implicitHeight : 0
+                        active: searchOverlay.open
+                        sourceComponent: PadViews.Search {}
+                    }
                 }
             }
         }
+    }
+
+    Connections {
+        target: searchLoader.item
+        ignoreUnknownSignals: true
+        function onSelectionYChanged() { root.revealSearchSelection() }
+        function onSelectionHeightChanged() { root.revealSearchSelection() }
     }
 }
