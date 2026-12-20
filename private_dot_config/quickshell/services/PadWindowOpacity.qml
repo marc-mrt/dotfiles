@@ -28,11 +28,17 @@ QtObject {
             setOpacity(address, props[i], String(values[i]) + " override")
     }
 
-    function hideWorkspace(clients, workspaceId, callback) {
+    // Saved [active, inactive, fullscreen] alpha of a hidden window.
+    function savedFor(address) {
+        const item = hidden.find(h => h.address === address)
+        return item ? item.values : [1, 1, 1]
+    }
+
+    function hideMonitor(clients, monitorId, callback) {
         restoreTimer.stop()
         restoring = false
         ++epoch
-        const addresses = WindowOpacity.workspaceAddresses(clients, workspaceId)
+        const addresses = WindowOpacity.monitorAddresses(clients, monitorId)
         if (addresses.length === 0) {
             pendingHide = null
             callback()

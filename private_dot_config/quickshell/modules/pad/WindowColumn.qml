@@ -8,6 +8,7 @@ import "../../config"
 import "../../services"
 import "../ui" as W
 import "columnStagger.js" as ColumnStagger
+import "windowOpacity.js" as WindowOpacity
 
 // Vertical workspace list styled like the SUPER+Tab switcher
 // (services/SwitcherState.qml + modules/WindowSwitcher.qml): one card per
@@ -85,7 +86,17 @@ Item {
         }
         // Hide before delegates are created: their first frame can then cover
         // the source rect without a real window showing through the copy.
-        PadWindowOpacity.hideWorkspace(root.clients, root.workspaceId, function() {
+        // The window that had focus before the pad took it: its copy starts
+        // undimmed, every other copy at the inactive look.
+        let best = null
+        for (const c of root.clients) {
+            if (c.class !== "org.quickshell" && c.workspace
+                    && c.workspace.id === root.workspaceId
+                    && (!best || c.focusHistoryID < best.focusHistoryID))
+                best = c
+        }
+        root.activeAddress = best ? best.address : ""
+        PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id, function() {
             if (!PadState.shown) {
                 root.groups = []
                 return
@@ -103,6 +114,25 @@ Item {
         })
     }
 
+    property string activeAddress: ""
+    // Hyprland's inactive look, read once: copies must match it at the real
+    // window rect or they flash brighter than the window they replace.
+    property var lookOpts: ({ dimInactive: false, dimStrength: 0, inactiveOpacity: 1 })
+
+    Process {
+        command: ["hyprctl", "--batch", "-j", "getoption decoration:dim_inactive;"
+            + "getoption decoration:dim_strength;getoption decoration:inactive_opacity"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const rows = WindowOpacity.parseSnapshots(text)
+                if (rows.length === 3)
+                    root.lookOpts = { dimInactive: rows[0].bool === true,
+                        dimStrength: rows[1].float, inactiveOpacity: rows[2].float }
+            }
+        }
+    }
+
     // True once the open flight is over: new delegates start in their slot.
     property bool flown: false
     property bool settled: false
@@ -115,6 +145,7 @@ Item {
     }
 
     function activate(address) {
+        root.activeAddress = address
         Hypr.focusWindow(address)
         PadState.close()
     }
@@ -122,6 +153,7 @@ Item {
     // Clicking an entry's empty space: switch workspace and close, like the
     // old dots under the clock did.
     function pickWorkspace(wsId) {
+        root.activeAddress = ""
         Hypr.focusWorkspace(wsId)
         PadState.close()
     }
@@ -134,8 +166,13 @@ Item {
             settleTimer.stop()
             if (PadState.shown)
                 root.refresh()
-            else
+            else {
+                // Hand focus back now, so the window is already active (no
+                // inactive dim or alpha) when it reappears under its copy.
+                if (root.activeAddress !== "")
+                    Hypr.focusWindow(root.activeAddress)
                 PadWindowOpacity.restoreAfter(ColumnStagger.EXIT_SPAN_MS)
+            }
         }
     }
 
@@ -315,8 +352,16 @@ Item {
                         flyIn.restart()
                 }
 
+                // At the real rect a flying copy wears the window's own alpha
+                // and dim, easing to plain as it lands in its slot.
+                readonly property var look: WindowOpacity.restingLook(
+                    thumb.modelData.client.address === root.activeAddress,
+                    PadWindowOpacity.savedFor(thumb.modelData.client.address),
+                    root.lookOpts)
                 // Copies that never fly appear and fade with their entry.
-                opacity: thumb.modelData.flies || PadState.shown ? 1 : 0
+                opacity: thumb.modelData.flies
+                    ? thumb.look.alpha + (1 - thumb.look.alpha) * thumb.flight
+                    : PadState.shown ? 1 : 0
                 Behavior on opacity {
                     enabled: !thumb.modelData.flies
                     SequentialAnimation {
@@ -369,6 +414,12 @@ Item {
                     live: true
                     captureSource: Hypr.waylandHandle(
                         thumb.modelData.client.address)
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                    opacity: thumb.modelData.flies
+                        ? thumb.look.dim * (1 - thumb.flight) : 0
                 }
 
                 // Switcher-style footer: icon + title, only when the slot is

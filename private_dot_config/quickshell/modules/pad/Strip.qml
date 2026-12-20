@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "brightnessSteps.js" as BrightSteps
 import "../../config"
 import "../../services"
@@ -46,6 +47,8 @@ Row {
         // Whether this card is a state toggle at all (vs a plain shortcut).
         property bool isToggle: false
         property bool toggledOn: false
+        // 0..1 draws a ring around the icon filled to that level; -1 hides it.
+        property real level: -1
         signal activated
 
         function activate() {
@@ -63,6 +66,28 @@ Row {
         border.color: isToggle && toggledOn ? Colors.alpha(Colors.accent, 0.55)
             : (hot ? tile.tideBorderHot : tile.tideBorder)
 
+        Shape {
+            visible: tile.level >= 0
+            anchors.centerIn: parent
+            width: 44
+            height: 44
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Colors.alpha(Colors.tideLabel, 0.12)
+                strokeWidth: 3
+                PathAngleArc { centerX: 22; centerY: 22; radiusX: 20; radiusY: 20
+                    startAngle: 0; sweepAngle: 360 }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: tile.hot ? Colors.tideLabel : Colors.accent
+                strokeWidth: 3
+                capStyle: ShapePath.RoundCap
+                PathAngleArc { centerX: 22; centerY: 22; radiusX: 20; radiusY: 20
+                    startAngle: -90; sweepAngle: 360 * Math.max(0, Math.min(1, tile.level)) }
+            }
+        }
         W.Icon {
             anchors.centerIn: parent
             name: tile.icon
@@ -119,6 +144,7 @@ Row {
         gridId: "brightness"
         icon: "sun"
         label: Math.round(bright.frac * 100) + "%"
+        level: bright.frac
         visible: Brightness.available
         onActivated: Brightness.setBrightness(BrightSteps.next(Math.round(bright.frac * 100)))
         MouseArea {

@@ -7,15 +7,30 @@ function validAddress(client) {
         && /^0x[0-9a-f]+$/i.test(client.address)
 }
 
-function workspaceAddresses(clients, workspaceId) {
+// Every window on the pad's monitor: other workspaces are hidden too, so
+// switching workspace while the pad is open never slides a real window in.
+function monitorAddresses(clients, monitorId) {
     const out = []
     for (const client of clients || []) {
         if (!validAddress(client) || client.class === "org.quickshell" || client.pinned)
             continue
-        if (client.workspace && client.workspace.id === workspaceId)
+        if (client.monitor === monitorId)
             out.push(client.address)
     }
     return out
+}
+
+// How the real window looked before the pad took focus, so its copy can
+// start (and end) with the same alpha and dim. `saved` is the window's
+// [active, inactive, fullscreen] alpha snapshot; an override below 1
+// replaces the global inactive alpha.
+function restingLook(active, saved, o) {
+    if (active)
+        return { alpha: saved[0] < 1 ? saved[0] : 1, dim: 0 }
+    return {
+        alpha: saved[1] < 1 ? saved[1] : o.inactiveOpacity,
+        dim: o.dimInactive ? o.dimStrength : 0
+    }
 }
 
 function allAddresses(clients) {
