@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell.Hyprland
 
 // Whether the pad is shown, and the live search query text. Replaces
 // BarVisibility — the pad is invoke-then-dismiss (SUPER+SPACE), not a
@@ -21,6 +22,11 @@ QtObject {
             return
         }
         searchQuery = ""
+        // Before the pad maps and takes focus: keep the focused window's
+        // active look, or it visibly dims before its copy covers it.
+        const active = Hyprland.activeToplevel
+        if (active)
+            PadWindowOpacity.keepActiveLook(active.address)
         shown = true
     }
 

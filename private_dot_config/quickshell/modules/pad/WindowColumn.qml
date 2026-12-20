@@ -127,11 +127,15 @@ Item {
                     || !cards.every(c => c && c.ready)))
                 return
             stop()
+            root.covered = true
             PadWindowOpacity.hideMonitor(root.clients, root.targetMonitor.id, () => {})
         }
     }
 
     property string activeAddress: ""
+    // True once the copies cover the real windows; Pad.qml holds the grid
+    // back until then so nothing of it shows before the windows move.
+    property bool covered: false
     // Set shortly after the real windows are back: the copies then clear, so
     // the pad's last frame before unmap is empty. Wayland shows a remapped
     // surface's old buffer for a few frames, which flashed last close's
@@ -182,6 +186,7 @@ Item {
             root.flown = false
             root.settled = false
             root.drained = false
+            root.covered = false
             drainTimer.stop()
             settleTimer.stop()
             if (PadState.shown) {
@@ -379,11 +384,10 @@ Item {
 
                 // At the real rect a flying copy wears the window's own alpha
                 // and dim, easing to plain as it lands in its slot.
-                // On open the pad already holds focus, so every real window
-                // is inactive; on close focus is back on activeAddress.
+                // activeAddress keeps its active look while the pad is open
+                // (PadWindowOpacity.keepActiveLook) and gets focus back on close.
                 readonly property real shade: WindowOpacity.restingShade(
-                    !PadState.shown
-                    && thumb.modelData.client.address === root.activeAddress)
+                    thumb.modelData.client.address === root.activeAddress)
                 // Copies that never fly appear and fade with their entry.
                 // A copy without its first captured frame is only the Card's
                 // translucent fill: over the real window it read as a dark

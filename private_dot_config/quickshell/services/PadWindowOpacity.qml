@@ -31,6 +31,19 @@ QtObject {
             setOpacity(address, props[i], String(values[i]) + (override ? " override" : ""))
     }
 
+    // The window focused when the pad opened keeps no_dim and its active
+    // alpha while the pad holds focus; restoreNow hands both back.
+    property string activeLook: ""
+
+    function keepActiveLook(address) {
+        const bare = String(address).replace(/^0x/, "")
+        if (!/^[0-9a-f]+$/i.test(bare))
+            return
+        activeLook = "0x" + bare
+        setOpacity(activeLook, "no_dim", "1")
+        setOpacity(activeLook, "opacity_inactive", "1 override")
+    }
+
     function hideMonitor(clients, monitorId, callback) {
         restoreTimer.stop()
         restoring = false
@@ -99,6 +112,12 @@ QtObject {
         restoring = false
         for (const item of addresses)
             setWindowOpacity(item.address, item.values, false)
+        if (activeLook !== "") {
+            if (!addresses.some(i => i.address === activeLook))
+                setOpacity(activeLook, "opacity_inactive", "1")
+            setOpacity(activeLook, "no_dim", "unset")
+            activeLook = ""
+        }
         // Hyprland's fade from 0 and its focus dim transition would play
         // after the copies are gone; keep animations off until they settle.
         animRelease.addresses = animRelease.addresses.concat(addresses.map(i => i.address))

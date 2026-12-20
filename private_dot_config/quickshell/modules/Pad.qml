@@ -67,8 +67,10 @@ Item {
         // The pane hosts every panel, search included (r3-V3b): one region
         // tracks the morphing card.
         const overlays = PadState.shown ? [root.paneItem] : []
+        // A transparent copy (drained, or not captured yet) must drop its
+        // region too, or the compositor blurs the real window under it.
         return grid.concat(overlays, root.workspaceItems, root.windowItems)
-            .filter(item => item && item.visible)
+            .filter(item => item && item.visible && item.opacity > 0)
     }
 
     // Grid geometry, computed from the screen. rail/strip are exposed for
@@ -333,8 +335,9 @@ Item {
     Item {
         id: stage
         anchors.fill: parent
-        opacity: PadState.shown ? 1 : 0
-        scale: PadState.shown ? 1 : 0.96
+        readonly property bool up: PadState.shown && windowColumn.covered
+        opacity: stage.up ? 1 : 0
+        scale: stage.up ? 1 : 0.96
         transformOrigin: Item.Center
         readonly property int popDuration: PadState.shown ? Metrics.durationNormal : Metrics.durationFast
         Behavior on opacity { NumberAnimation { duration: stage.popDuration; easing.type: Metrics.easingStandard } }
