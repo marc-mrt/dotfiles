@@ -6,8 +6,8 @@ import vm from "node:vm"
 const ctx = vm.createContext({})
 const src = fs.readFileSync(new URL("./windowOpacity.js", import.meta.url), "utf8")
 vm.runInContext(src.replace(/^\.pragma.*$/m, ""), ctx)
-const { workspaceAddresses, allAddresses, snapshotBatch, parseSnapshots,
-  mergeHidden } = ctx
+const { allAddresses, snapshotBatch, parseSnapshots,
+  mergeHidden, monitorAddresses, restingLook } = ctx
 
 const win = (address, wsId, extra = {}) => ({
   address,
@@ -28,11 +28,22 @@ const clients = [
   null
 ]
 
-// Only real, unpinned windows on the current workspace are hidden. Preserve
-// client order so dispatch order and the visual plan share one snapshot.
-assert.deepEqual([...workspaceAddresses(clients, 2)], ["0xbbb", "0xccc"])
-assert.deepEqual([...workspaceAddresses(clients, 1)], ["0xaaa"])
-assert.deepEqual([...workspaceAddresses(clients, 99)], [])
+// The pad hides every window on its monitor, not just the focused
+// workspace: switching workspace while open must reveal nothing.
+const onMon = (address, wsId, mon) => win(address, wsId, { monitor: mon })
+assert.deepEqual([...monitorAddresses([onMon("0x1", 1, 1), onMon("0x2", 2, 1),
+  onMon("0x3", 3, 0), onMon("0x4", 2, 1, ), win("0x5", 2, { monitor: 1, pinned: true })], 1)],
+  ["0x1", "0x2", "0x4"])
+
+// A copy at the window's real rect must look like the real window did:
+// the active one plain, the others dimmed and at inactive alpha, where a
+// window's own override (< 1) replaces the global inactive alpha.
+const opts = { dimInactive: true, dimStrength: 0.3, inactiveOpacity: 0.82 }
+assert.deepEqual({ ...restingLook(true, [1, 1, 1], opts) }, { alpha: 1, dim: 0 })
+assert.deepEqual({ ...restingLook(false, [1, 1, 1], opts) }, { alpha: 0.82, dim: 0.3 })
+assert.deepEqual({ ...restingLook(false, [1, 0.9, 1], opts) }, { alpha: 0.9, dim: 0.3 })
+assert.deepEqual({ ...restingLook(false, [1, 1, 1], { ...opts, dimInactive: false }) },
+  { alpha: 0.82, dim: 0 })
 
 // Startup recovery is broader than the hide plan: every real client may have
 // been left transparent by a reload/crash, including a pinned one.
