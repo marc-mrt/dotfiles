@@ -7,7 +7,8 @@ import "../ui" as W
 
 // Sound panel body: master volume, output devices, input devices and the
 // per-app mixer — the old Volume tab's Input and Apps pages, restyled into
-// this panel's row language (TideRow). Brightness stays in the strip.
+// this panel's row language (TideRow). A PageBar switches Output / Input /
+// Apps under the volume header; Brightness stays in the strip.
 ColumnLayout {
     id: root
 
@@ -53,16 +54,18 @@ ColumnLayout {
         }
     }
 
+    // Tabs over the three device lists (the old 15px section headings said
+    // the same thing). current starts at 0, so the panel reopens on Output.
+    W.PageBar {
+        id: pages
+        Layout.fillWidth: true
+        model: ["Output", "Input", "Apps"]
+    }
+
     ColumnLayout {
+        visible: pages.current === 0
         Layout.fillWidth: true
         spacing: 10
-
-                Text {
-            color: Colors.tideSecondary
-            font.family: "Inter"
-            font.pixelSize: 15
-            text: "Output"
-        }
 
         Repeater {
             model: Audio.sinks
@@ -79,15 +82,9 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        visible: pages.current === 1
         Layout.fillWidth: true
         spacing: 10
-
-                Text {
-            color: Colors.tideSecondary
-            font.family: "Inter"
-            font.pixelSize: 15
-            text: "Input"
-        }
 
         Repeater {
             model: Audio.sources
@@ -113,15 +110,9 @@ ColumnLayout {
     // — holds the value optimistically, so the handle tracks the cursor
     // instead of waiting for pactl to answer.
     ColumnLayout {
+        visible: pages.current === 2
         Layout.fillWidth: true
         spacing: 10
-
-                Text {
-            color: Colors.tideSecondary
-            font.family: "Inter"
-            font.pixelSize: 15
-            text: "Apps"
-        }
 
         Repeater {
             model: Audio.streams
