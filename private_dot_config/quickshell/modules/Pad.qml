@@ -55,10 +55,11 @@ Item {
     property alias stripItems: strip.cards
     property alias paneItem: pane
     property alias windowItems: windowColumn.thumbnailCards
+    property alias workspaceItems: windowColumn.entryCards
     property alias trayItems: trayRow.trayCircles
     // Tray circles are Cards since r3 but stay out of the blur spec.
-    // Fading stage cards drop their regions immediately; opaque thumbnails
-    // keep blur through exit.
+    // Fading stage cards drop their regions immediately; the workspace
+    // entries and their copies keep blur through exit.
     readonly property var blurCards: {
         const grid = PadState.shown && cluster.opacity === 1
             && rail.opacity === 1 && strip.opacity === 1
@@ -66,7 +67,7 @@ Item {
         // The pane hosts every panel, search included (r3-V3b): one region
         // tracks the morphing card.
         const overlays = PadState.shown ? [root.paneItem] : []
-        return grid.concat(overlays, root.windowItems)
+        return grid.concat(overlays, root.workspaceItems, root.windowItems)
             .filter(item => item && item.visible)
     }
 
@@ -395,12 +396,8 @@ Item {
                 font.family: "Inter"
                 font.pixelSize: Metrics.tideDate
             }
-            // Workspace position under the clock (r2): dots 1-4, active in
-            // accent; picking one switches and closes the pad.
-            W.WorkspaceDots {
-                anchors.horizontalCenter: parent.horizontalCenter
-                onPicked: PadState.close()
-            }
+            // The r2 workspace dots are gone (r4): the window column is the
+            // workspace list now.
         }
 
         // The 2x2 cluster. Itself transparent; the Tiles are the cards.
