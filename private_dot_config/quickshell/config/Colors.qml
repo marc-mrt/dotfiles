@@ -9,7 +9,7 @@ QtObject {
     readonly property color base: palette.base ?? "#1a1b26"
     readonly property color surface: palette.surface ?? "#24283b"
     readonly property color text: palette.text ?? "#c0caf5"
-    // r2 pad decision (Marc, 2026-12-20): carbonfox blue accent. Overrides
+    // r2 Control Pane decision (Marc, 2026-12-20): carbonfox blue accent. Overrides
     // the scheme's teal; revisit if the generated scheme itself moves.
     readonly property color accent: "#78a9ff"
     // Same red loadColor() escalates to under real pressure — shared here

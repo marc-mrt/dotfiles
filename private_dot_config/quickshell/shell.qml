@@ -15,42 +15,31 @@ ShellRoot {
     // what brings it (and Mouse, which it watches) to life at startup.
     readonly property var hyprOverrides: HyprOverrides
 
-    // SUPER+SPACE / SUPER+Tab (see hypr/lua/key_bindings.lua) run these via
-    // `qs ipc call pad ...` without needing a dedicated global-shortcut
-    // protocol. toggleOverview opens straight to the meta-info overview
-    // (was SUPER+W / SUPER+SPACE-drun); toggleWindows drives the dedicated
-    // window switcher (services/SwitcherState.qml) — every SUPER+Tab press
-    // re-invokes the same IPC call, which is what lets repeated presses
-    // step the cycle (was SUPER+Tab/rofi).
+    // Keybinds in hypr/lua/key_bindings.lua call these through `qs ipc call`,
+    // which needs no global-shortcut protocol. Every SUPER+Tab press re-invokes
+    // `switcher next`, which is what lets repeated presses step the cycle.
     IpcHandler {
-        target: "pad"
-        function toggleOverview() {
-            PadState.toggle()
+        target: "controlPane"
+        function toggle() {
+            ControlPaneState.toggle("")
         }
-        function toggleWindows() {
-            SwitcherState.cycle(1)
+        // Open on a Panel, or stay on it if already there (SUPER+SHIFT+V).
+        function open(panel: string) {
+            ControlPaneState.open(panel)
         }
-        function toggleWindowsBack() {
-            SwitcherState.cycle(-1)
-        }
-        function openClipboard() {
-            if (!PadState.shown)
-                PadState.toggle()
-            PanelState.inlineOpen = "clipboard"
+        // Open on a Panel, or close if it is already showing (SUPER+G).
+        function togglePanel(panel: string) {
+            ControlPaneState.toggle(panel)
         }
     }
 
     IpcHandler {
-        target: "lutris"
-        // SUPER+G: the pad, opened on its Games pane (r5).
-        function toggle() {
-            if (PadState.shown && PanelState.inlineOpen === "games") {
-                PadState.close()
-                return
-            }
-            if (!PadState.shown)
-                PadState.toggle()
-            PanelState.inlineOpen = "games"
+        target: "switcher"
+        function next() {
+            SwitcherState.cycle(1)
+        }
+        function prev() {
+            SwitcherState.cycle(-1)
         }
     }
 
@@ -77,7 +66,7 @@ ShellRoot {
         }
     }
 
-    // Pad — a real XDG toplevel, NOT a layer surface, and screen-sized.
+    // Control Pane — a real XDG toplevel, NOT a layer surface, and screen-sized.
     // Both halves of that matter:
     //
     // Toplevel, because a layer surface can never be "the focused window"
@@ -103,74 +92,41 @@ ShellRoot {
     // The full-screen input region also does what the old layer overlay
     // was widened to do: with input:follow_mouse = 1 (hypr/lua/options.lua)
     // any pixel this doesn't cover is one where drifting the mouse hands
-    // focus to the window underneath, out from under the pad you're still
+    // focus to the window underneath, out from under the Control Pane you're still
     // typing into. Nothing to carve out here — notifWin below is on the
     // overlay layer, which renders above windows, so it stays visible and
     // clickable over this without needing a hole.
     //
     // Positioning, float/pin and border suppression come from the
-    // `quickshell-pad` rule in hypr/lua/window_rules.lua, matched on this
+    // `quickshell-control-panel host` rule in hypr/lua/window_rules.lua, matched on this
     // window's class (org.quickshell).
     FloatingWindow {
-        id: padWin
+        id: controlPaneWin
         screen: Quickshell.screens[0]
-        // Stays mapped through the exit fade (modules/Pad.qml's `fading`).
-        visible: PadState.shown || padContent.fading
-        title: "quickshell-pad"
+        // Stays mapped through the whole close sequence (Lifecycle.mapped).
+        visible: controlPane.mapped
+        title: "quickshell-control-pane"
 
-        implicitWidth: padWin.screen.width
-        implicitHeight: padWin.screen.height
+        implicitWidth: controlPaneWin.screen.width
+        implicitHeight: controlPaneWin.screen.height
         color: "transparent"
 
-        // Compositor blur only behind visible cards (the rest stays sharp
-        // desktop); needs the quickshell-pad rule to leave blur on. Region.item
-        // rebuilds on the item's geometry signals, but not on ancestor or
-        // Translate/scale changes. Remap every frame so open/close transforms,
-        // the pane's morph and the thumbnail slide all stay aligned.
-        Variants {
-            id: padCardRegions
-            model: padContent.blurCards
-            delegate: Region {
-                required property var modelData
-                property rect mappedRect: Qt.rect(0, 0, 0, 0)
-
-                function updateRect() {
-                    mappedRect = modelData.mapToItem(padContent,
-                        Qt.rect(0, 0, modelData.width, modelData.height))
-                }
-
-                Component.onCompleted: updateRect()
-
-                x: Math.floor(mappedRect.x)
-                y: Math.floor(mappedRect.y)
-                width: Math.ceil(mappedRect.width)
-                height: Math.ceil(mappedRect.height)
-                radius: modelData.width > 0
-                    ? Math.round(modelData.radius * mappedRect.width / modelData.width) : 0
-            }
+        W.CardBlur {
+            id: controlPaneBlur
+            cards: controlPane.blurCards
+            origin: controlPaneWin.contentItem
+            active: controlPaneWin.visible
         }
-        FrameAnimation {
-            running: padWin.visible
-            onTriggered: {
-                for (const region of padCardRegions.instances)
-                    region.updateRect()
-            }
-        }
-        // An empty blur region means the whole window, not no blur. One visible
-        // pixel keeps the region non-empty after the thumbnails slide away.
-        Region { id: padBlurSentinel; x: 0; y: 0; width: 1; height: 1 }
-        BackgroundEffect.blurRegion: Region {
-            regions: padCardRegions.instances.concat([padBlurSentinel])
-        }
+        BackgroundEffect.blurRegion: controlPaneBlur.region
 
-        Pad {
-            id: padContent
+        ControlPane {
+            id: controlPane
             anchors.fill: parent
         }
     }
 
     // Window switcher — same screen-sized/pinned/no-border toplevel trick
-    // as padWin above (and matched by the same "quickshell-pad" class rule
+    // as controlPaneWin above (and matched by the same "quickshell-control-panel host" class rule
     // in hypr/lua/window_rules.lua, since it shares the org.quickshell
     // class), but its own window and content. SwitcherState only moves a
     // highlight while cycling; real focus doesn't move until Enter/click
@@ -190,18 +146,21 @@ ShellRoot {
         }
     }
 
-    // Notification stack — independent of the pad, same split as the OSD
-    // below: fires regardless of whether the pad is open, so a notification
+    // Notification stack — independent of the Control Pane, same split as the OSD
+    // below: fires regardless of whether the Control Pane is open, so a notification
     // during a fullscreen video is still seen. Overlay layer, which puts it
-    // above ordinary windows and therefore above padWin too — that's what
-    // lets it keep working unchanged while the pad covers the screen.
-    // Unfocusable, so clicking a card can't take focus off the pad.
+    // above ordinary windows and therefore above controlPaneWin too — that's what
+    // lets it keep working unchanged while the Control Pane covers the screen.
+    // Unfocusable, so clicking a card can't take focus off the Control Pane.
     // Bottom-right, sized to content (not full-width), so it blocks clicks
     // to the desktop underneath only where content actually renders.
     PanelWindow {
         id: notifWin
         screen: Quickshell.screens[0]
-        visible: Notifications.groups.length > 0
+        // Mapped only while something is in the corner; history alone
+        // (kept until clicked) must not keep a surface and its per-frame
+        // blur remapping alive all session.
+        visible: notifContent.occupied
 
         anchors {
             bottom: true
@@ -250,40 +209,13 @@ ShellRoot {
 
         WlrLayershell.layer: WlrLayer.Overlay
 
-        // Blur behind each card, the pad's pattern (see padWin): remapped
-        // every frame so slide-in and swipe offsets stay covered.
-        Variants {
-            id: notifCardRegions
-            model: notifContent.blurCards
-            delegate: Region {
-                required property var modelData
-                property rect mappedRect: Qt.rect(0, 0, 0, 0)
-
-                function updateRect() {
-                    mappedRect = modelData.mapToItem(notifContent,
-                        Qt.rect(0, 0, modelData.width, modelData.height))
-                }
-
-                Component.onCompleted: updateRect()
-
-                x: Math.floor(mappedRect.x + notifContent.x)
-                y: Math.floor(mappedRect.y + notifContent.y)
-                width: Math.ceil(mappedRect.width)
-                height: Math.ceil(mappedRect.height)
-                radius: modelData.radius
-            }
+        W.CardBlur {
+            id: notifBlur
+            cards: notifContent.blurCards
+            origin: notifWin.contentItem
+            active: notifWin.visible
         }
-        FrameAnimation {
-            running: notifWin.visible
-            onTriggered: {
-                for (const region of notifCardRegions.instances)
-                    region.updateRect()
-            }
-        }
-        Region { id: notifBlurSentinel; x: 0; y: 0; width: 1; height: 1 }
-        BackgroundEffect.blurRegion: Region {
-            regions: notifCardRegions.instances.concat([notifBlurSentinel])
-        }
+        BackgroundEffect.blurRegion: notifBlur.region
 
         NotificationStack {
             id: notifContent
@@ -300,7 +232,7 @@ ShellRoot {
     // Capture toolbar — bottom-centre like the OSD, but on the focused
     // monitor only and with exclusive keyboard focus: it is a modal pick
     // (Esc, Enter, arrows), so typing must not leak to the window under it.
-    // Overlay layer so it sits above the pad and fullscreen windows alike.
+    // Overlay layer so it sits above the Control Pane and fullscreen windows alike.
     PanelWindow {
         id: captureToolbarWin
         screen: {
@@ -388,7 +320,7 @@ ShellRoot {
     }
 
     // No HyprlandFocusGrab here anymore: that protocol exists to give a
-    // layer surface something focus-shaped, and padWin is a real window
+    // layer surface something focus-shaped, and controlPaneWin is a real window
     // now — Hyprland focuses it on map like anything else, with no help.
 
     // OSD — transient toast for volume/brightness changes made outside

@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../config"
@@ -18,41 +16,21 @@ import "./ui" as W
 // Interaction: SUPER+Tab (see shell.qml/SwitcherState.cycle()) only moves
 // the highlight — holding SUPER and tapping Tab repeatedly just walks it
 // along. Releasing SUPER is what commits: this window already holds real
-// Wayland keyboard focus while shown (same as modules/Pad.qml), so the
+// Wayland keyboard focus while shown (same as modules/ControlPane.qml), so the
 // bare modifier key's release lands here like any other key event even
 // though nothing was bound to it directly.
 Item {
     id: root
 
     // modelData throughout this file is a raw `hyprctl clients -j` object
-    // (see services/SwitcherState.qml) — class/title/address/at/size are
+    // (see services/Windows.qml) — class/title/address/at/size are
     // all top-level fields, no lastIpcObject indirection needed. Icon
     // lookup and the address/handle dance both live in services/Hypr.qml.
-
-    // Bounding box of a workspace's windows, in compositor pixels — stands
-    // in for the monitor's usable area without needing real monitor
-    // geometry. Ponytail: works because a tiled workspace's windows
-    // already span it; floating layouts with lots of empty space around
-    // them would preview mis-scaled.
-    function windowBounds(windows) {
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-        for (const c of windows) {
-            const at = c.at || [0, 0]
-            const sz = c.size || [0, 0]
-            minX = Math.min(minX, at[0])
-            minY = Math.min(minY, at[1])
-            maxX = Math.max(maxX, at[0] + sz[0])
-            maxY = Math.max(maxY, at[1] + sz[1])
-        }
-        if (!isFinite(minX))
-            return { minX: 0, minY: 0, w: 1, h: 1 }
-        return { minX: minX, minY: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }
-    }
 
     // Close (no side effect — navigating never moved real focus) as soon
     // as the compositor gives focus to anything else, e.g. clicking a
     // window that isn't covered by this overlay. Same trick and same
-    // reason as modules/Pad.qml's everActive guard.
+    // reason as modules/ControlPane.qml's everActive guard.
     property bool everActive: false
     readonly property bool windowActive: root.Window.active
     onWindowActiveChanged: {
@@ -110,7 +88,8 @@ Item {
                 delegate: Column {
                     id: group
                     required property var modelData
-                    readonly property var bounds: root.windowBounds(group.modelData.windows)
+                    readonly property var bounds: group.modelData.bounds
+                        || ({ minX: 0, minY: 0, w: 1, h: 1 })
                     // Uniform scale (not independent X/Y) so each window's
                     // snapshot keeps its real aspect ratio — canvas is
                     // letterboxed within the Metrics.switcherCanvas* box
@@ -172,34 +151,8 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
-                                    id: footer
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    height: Metrics.switcherFooterHeight
-                                    visible: tile.height > height * 1.5
-                                    color: Qt.rgba(0, 0, 0, 0.55)
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 6
-                                        anchors.rightMargin: 6
-                                        spacing: 6
-
-                                        IconImage {
-                                            Layout.preferredWidth: 19
-                                            Layout.preferredHeight: 19
-                                            source: Hypr.iconForClass(tile.modelData.class || "")
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: tile.modelData.title || "Window"
-                                            color: "#ffffff"
-                                            font.pixelSize: Metrics.fontSecondary
-                                            elide: Text.ElideRight
-                                        }
-                                    }
+                                W.WindowFooter {
+                                    client: tile.modelData
                                 }
 
                                 // Border drawn last (on top of the snapshot

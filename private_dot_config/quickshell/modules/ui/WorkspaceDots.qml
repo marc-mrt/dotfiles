@@ -7,12 +7,12 @@ import "../../services"
 // One dot per workspace: accent for the active one, bright for one that
 // holds windows, dim for an empty slot. Hyprland only keeps a workspace
 // alive while it is occupied or active, so "exists in the list" is the
-// occupied test. Shared by the pad footer and the workspace-switch OSD.
+// occupied test. Shared by the Control Pane footer and the workspace-switch OSD.
 RowLayout {
     id: root
     spacing: 0
 
-    // Emitted after a dot switched workspace, so the pad can close.
+    // Emitted after a dot switched workspace, so the Control Pane can close.
     signal picked
 
     Repeater {

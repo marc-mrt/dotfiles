@@ -51,7 +51,7 @@ QtObject {
     }
 
     // With no bar there is nothing else on screen saying which workspace
-    // you just landed on. Skipped while the pad is up: its footer already
+    // you just landed on. Skipped while the Control Pane is up: its footer already
     // shows the same dots. lastWs keeps the startup/reload assignment from
     // counting as a switch.
     property int lastWs: -1
@@ -61,7 +61,7 @@ QtObject {
             const ws = Hyprland.focusedWorkspace
             if (!ws)
                 return
-            if (root.lastWs !== -1 && ws.id !== root.lastWs && !PadState.shown)
+            if (root.lastWs !== -1 && ws.id !== root.lastWs && !ControlPaneState.shown)
                 root.show("workspace", ws.id, false)
             root.lastWs = ws.id
         }

@@ -7,20 +7,20 @@ QtObject {
 
     // Corner radii. One scale instead of per-file literals, so the whole
     // shell's sharpness is tuned in one place (was 20/14/12/10/8/6/4 ad hoc).
-    readonly property int radiusLarge: 12   // pad, window switcher board
+    readonly property int radiusLarge: 12   // Control Pane, window switcher board
     readonly property int radiusCard: 10    // Card default
     readonly property int radiusSection: 8  // sunken Card, popup menus, clock hover
     readonly property int radiusControl: 6  // list rows, buttons, toggles, tooltips, thumbnails, tiles
     readonly property int radiusSmall: 4    // menu entries
     readonly property int radiusTrack: 3    // slider and OSD bars
 
-    // Pad — floating card, positioned by modules/Pad.qml.
+    // Control Pane — floating card, positioned by modules/ControlPane.qml.
     readonly property int padWidth: 576
     readonly property real padTopFraction: 0.30
     // Ceiling for the whole card, as a fraction of screen height. Search
     // can return far more rows than fit, and the card used to just keep
     // growing past the bottom of the screen; past this the expanded tab
-    // scrolls its contents instead (modules/pad/Pane.qml). 0.55 leaves
+    // scrolls its contents instead (modules/controlpane/PanelHost.qml). 0.55 leaves
     // 15% of the screen below the card (top 0.30 + 0.55 = 0.85), so an
     // expanded list reaches further before it starts scrolling; was 0.35,
     // which scrolled early once the type scale grew.
@@ -31,7 +31,7 @@ QtObject {
     readonly property int padPaddingTop: 8
 
     // Notification stack (modules/NotificationStack.qml) — floats
-    // independently of the pad at the bottom-right corner (see
+    // independently of the Control Pane at the bottom-right corner (see
     // shell.qml's notifWin).
     readonly property int notifCardWidth: 480
 
@@ -59,7 +59,7 @@ QtObject {
     // easing to a new reading (a load bar, a ring gauge, a fill).
     //
     // These three existed and were then bypassed 25 times across 7 raw
-    // values (100/120/150/160/200/250/300) — Pad.qml even used
+    // values (100/120/150/160/200/250/300) — ControlPane.qml even used
     // durationNormal for its opacity/scale and a hardcoded 150 for its
     // width/height fifteen lines below, giving one surface two feels for
     // one gesture. durationValue is the genuinely missing role: 300 had
@@ -79,7 +79,7 @@ QtObject {
     readonly property int fontSecondary: 16  // status under a label, readouts, placeholders
     readonly property int fontBody: 18       // labels, list rows, menu entries — the default
     readonly property int fontLarge: 17      // notification app name and message text
-    readonly property int fontDisplay: 54    // the pad clock, and nothing else
+    readonly property int fontDisplay: 54    // the Control Pane clock, and nothing else
 
     // Shared spacing for a tab's own layout. The eighteen tokens that
     // used to sit here — panelRow*, panelSectionLabel*, slider* — are gone:
@@ -97,10 +97,10 @@ QtObject {
     readonly property int iconButtonGlyphSize: 26
     readonly property int iconButtonSize: 41
 
-    // Tide grid (modules/Pad.qml, layout in modules/pad/padLayout.js).
+    // Tide grid (modules/ControlPane.qml, layout in modules/controlpane/layout.js).
     readonly property int tideGap: 14
-    readonly property int tideTileSide: 360
-    readonly property int tideStripTile: 72
+    readonly property int bigCardSide: 360
+    readonly property int smallCardSide: 72
     readonly property int tideStripOffset: 32
     readonly property int tideClockGap: 36
     readonly property int tideClockBlockH: 175
@@ -121,7 +121,7 @@ QtObject {
     readonly property int tideRadiusTile: 10
     readonly property int tideRadiusPanel: 12
 
-    // Workspace list (r4): the pad's window column is a vertical stack of
+    // Workspace list: the Control Pane's window column is a vertical stack of
     // switcher-style workspace cards — each entry letterboxes its
     // workspace's window bounds into a canvas at most tideWsCanvasMaxH
     // tall, with a caption row below.

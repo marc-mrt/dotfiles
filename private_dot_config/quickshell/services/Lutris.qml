@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Lutris library state, independent of the pad and its tabs.
+// Lutris library state, independent of the Control Pane and its tabs.
 QtObject {
     id: root
 

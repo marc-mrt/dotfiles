@@ -35,7 +35,7 @@ hl.window_rule({
     move  = "80% 72%",
 })
  
--- Quickshell pad (SUPER+SPACE / SUPER+Tab). Deliberately a real toplevel
+-- Quickshell Control Pane (SUPER+SPACE) and switcher (SUPER+Tab). Deliberately a real toplevel
 -- rather than a layer surface, so Hyprland focuses it on map and the
 -- window behind it gets the inactive treatment (border, dim_inactive,
 -- inactive_opacity) instead of still looking like the focused one -- a
@@ -49,10 +49,10 @@ hl.window_rule({
 -- surface, hence no border and no rounding: the compositor decorating a
 -- screen-sized transparent window would just put a frame around the
 -- whole monitor. Blur is different: a window that sets a blur region
--- (the pad does, around its card) is blurred only inside it, but one
+-- (the Control Pane does, around its cards) is blurred only inside it, but one
 -- without a region is blurred whole, so the others opt out below.
 hl.window_rule({
-    name        = "quickshell-pad",
+    name        = "quickshell-control-pane",
     match       = { class = "^org\\.quickshell$" },
     float       = true,
     pin         = true,
@@ -60,7 +60,7 @@ hl.window_rule({
     border_size = 0,   -- not no_border, which this parser rejects
     rounding    = 0,
     no_anim     = true,
-    -- The pad loses focus while closing (focus goes back to the window it
+    -- The Control Pane loses focus while closing (focus goes back to the window it
     -- covered); inactive dim/alpha would darken its window copies.
     no_dim      = true,
     opacity     = "1.0 override 1.0 override",

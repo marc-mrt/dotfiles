@@ -17,7 +17,7 @@ Item {
     property color fillColor: Colors.accent
     signal moved(real fraction)
 
-    // Keyboard cursor (modules/pad/Pane.qml): `selected` shows the
+    // Keyboard cursor (modules/controlpane/PanelHost.qml): `selected` shows the
     // same grown handle a hover does, nudge() is one Left/Right step.
     property bool selected: false
     function nudge(delta) {

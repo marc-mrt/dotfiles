@@ -13,12 +13,12 @@ import Quickshell.Services.Notifications
 // history is the single source of truth for what's on screen — there's no
 // separate transient-toast vs. persistent-history data, just one array.
 // New notifications land at the bottom-right corner (see
-// modules/NotificationStack.qml); while the pad is closed a card there
+// modules/NotificationStack.qml); while the Control Pane is closed a card there
 // auto-hides itself 6s after its newest message (see `groups`/expiresAt
-// below) but stays in `history` for later review — opening the pad reveals
+// below) but stays in `history` for later review — opening the Control Pane reveals
 // everything again, in order. Only clicking a card removes it from history
 // outright. dnd keeps new cards out of the corner (they still land in
-// history, visible as soon as the pad opens); a critical notification
+// history, visible as soon as the Control Pane opens); a critical notification
 // ignores both dnd and the 6s auto-hide and stays until dismissed.
 QtObject {
     id: root
@@ -28,12 +28,12 @@ QtObject {
     property var history: []
     property bool dnd: false
     property int nextId: 0
-    // When the pad was last open, i.e. when the whole history was last on
+    // When the Control Pane was last open, i.e. when the whole history was last on
     // screen. Anything newer that the corner is not showing is "waiting"
     // (modules/NotificationStack.qml's hint pill).
     property real seenAtMs: 0
     property Connections padConn: Connections {
-        target: PadState
+        target: ControlPaneState
         function onShownChanged() { root.seenAtMs = Date.now() }
     }
 
@@ -100,9 +100,9 @@ QtObject {
         })
     }
 
-    // Keyboard-driven selection while the pad is open (Tab/Shift+Tab to
+    // Keyboard-driven selection while the Control Pane is open (Tab/Shift+Tab to
     // move, Enter to activate, Backspace/Delete to dismiss — see
-    // modules/Pad.qml's keyCatcher). Tracked by group id, not index: ids
+    // modules/ControlPane.qml's keyCatcher). Tracked by group id, not index: ids
     // stay fixed as `groups` is rebuilt (see below), so a card growing or
     // a sibling being dismissed doesn't shift the selection onto the wrong
     // card the way an index would. -1 means nothing selected. Self-healing
@@ -162,10 +162,18 @@ QtObject {
     // arrived in (history is newest-first, so adjacent entries are
     // chronologically adjacent arrivals). expiresAt is the group's newest
     // message's arrival time + 6s — modules/NotificationStack.qml uses it
-    // to auto-hide a card from the corner while the pad is closed (see
+    // to auto-hide a card from the corner while the Control Pane is closed (see
     // that file for why "hide" and "drop from history" are different
     // things here).
     readonly property int autoHideMs: 6000
+
+    // Whether a group's card shows in the corner at wall-clock time `now`.
+    // The Control Pane shows everything; otherwise a critical card always
+    // shows, and the rest only until expiresAt and never under DND.
+    function inCorner(group, now) {
+        return ControlPaneState.shown || group.critical
+            || (!root.dnd && now < group.expiresAt)
+    }
     readonly property var groups: {
         const groups = []
         for (const row of root.history) {

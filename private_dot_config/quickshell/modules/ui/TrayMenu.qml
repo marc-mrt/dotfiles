@@ -5,8 +5,8 @@ import Quickshell.Hyprland
 import "../../config"
 
 // Custom-rendered replacement for QsMenuAnchor's native platform popup menu
-// (modules/pad/TrayRow.qml's right-click menu) — restyled to match the rest
-// of the tray/pad instead of the OS/Qt menu theme, same motivation as
+// (modules/controlpane/TrayRow.qml's right-click menu) — restyled to match the rest
+// of the tray/Control Pane instead of the OS/Qt menu theme, same motivation as
 // ToolTip.qml for hover tooltips. Built on Quickshell's own PopupWindow
 // primitive (what QsMenuAnchor uses internally), so positioning and
 // click-outside-to-dismiss behavior come for free instead of being
@@ -31,8 +31,8 @@ PopupWindow {
 
     // PopupWindow's own `grabFocus` is documented as unreliable for
     // outside-click dismissal specifically under Hyprland — HyprlandFocusGrab
-    // is what it recommends instead, and what the pad itself used before it
-    // became a real toplevel (see modules/Pad.qml's history).
+    // is what it recommends instead, and what the Control Pane itself used before it
+    // became a real toplevel (see modules/ControlPane.qml's history).
     //
     // `active` is set imperatively here, not bound to root.visible: Hyprland
     // writes `active` back to false itself once a grab is dismissed, and a
@@ -42,10 +42,10 @@ PopupWindow {
     // `active` that never grabs again — the menu would open but silently
     // stop closing on outside clicks after its first use.
     //
-    // Deliberately NOT whitelisting the pad's own window here too (so a
-    // click on another tray icon or pad widget could pass straight through
+    // Deliberately NOT whitelisting the Control Pane's own window here too (so a
+    // click on another tray icon or Control Pane widget could pass straight through
     // instead of just dismissing): that let a click's grab-clearing get
-    // redelivered as a synthetic click on Pad.qml's full-window "click
+    // redelivered as a synthetic click on ControlPane.qml's full-window "click
     // outside the card" MouseArea even when the real click landed on a
     // widget inside the card — a rare but nasty compositor-level glitch.
     // One click to dismiss, a second to act is the trade accepted instead.

@@ -15,7 +15,7 @@ QtObject {
     property bool ethernetConnected: false
     // [{ ssid, signal, security, secured, active }]
     // Download rate of the default-route interface in bytes/s, sampled
-    // while the pad is shown (the pad's Network tile).
+    // while the Control Pane is shown (the Control Pane's Network tile).
     property real rxRate: 0
     property var networks: []
     // Saved Wi-Fi connections, highest autoconnect priority first (ties by
@@ -308,18 +308,18 @@ QtObject {
     }
     property Timer rxPoll: Timer {
         interval: 2000
-        running: PadState.shown
+        running: ControlPaneState.shown
         repeat: true
         triggeredOnStart: true
         onTriggered: rxProc.running = true
         onRunningChanged: if (!running) { root.prevRx = -1; root.rxRate = 0 }
     }
 
-    // Every consumer of this state lives in the pad (tab and chips), so
+    // Every consumer of this state lives in the Control Pane (tab and chips), so
     // poll only while it is shown; triggeredOnStart refreshes on open.
     property Timer poll: Timer {
         interval: 10000
-        running: PadState.shown
+        running: ControlPaneState.shown
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()

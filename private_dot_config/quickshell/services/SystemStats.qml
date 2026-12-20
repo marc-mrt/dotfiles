@@ -1,10 +1,10 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Io
-import "../modules/pad/tileState.js" as TileState
+import "readings.js" as Readings
 
-// CPU/RAM/VRAM for the pad overview's ring gauges, plus the detail behind
-// them (modules/pad/SystemMetrics.qml, opened by clicking a ring). Polled,
+// CPU/RAM/VRAM for the Control Pane overview's ring gauges, plus the detail behind
+// them (modules/controlpane/panels/System.qml, opened by clicking a ring). Polled,
 // not event-driven, since none of these have a change notification worth
 // hooking into.
 //
@@ -91,7 +91,7 @@ QtObject {
             const dTotal = total - root.prevTotal
             if (root.prevTotal > 0 && dTotal > 0) {
                 root.cpuPercent = Math.round((1 - dIdle / dTotal) * 100)
-                root._cpuHistory = TileState.pushSample(root._cpuHistory, root.cpuPercent, root.cpuHistoryLength)
+                root._cpuHistory = Readings.pushSample(root._cpuHistory, root.cpuPercent, root.cpuHistoryLength)
             }
             root.prevIdle = idle
             root.prevTotal = total
@@ -198,13 +198,13 @@ fi
         }
     }
 
-    // Only the pad shows these numbers, so poll only while it is up. Each
+    // Only the Control Pane shows these numbers, so poll only while it is up. Each
     // tick spawns a shell script that reads /proc and sysfs; running it
-    // every 2s behind a closed pad is pure waste. triggeredOnStart makes
-    // opening the pad refresh immediately instead of showing stale values.
+    // every 2s behind a closed Control Pane is pure waste. triggeredOnStart makes
+    // opening the Control Pane refresh immediately instead of showing stale values.
     property Timer poll: Timer {
         interval: 2000
-        running: PadState.shown
+        running: ControlPaneState.shown
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()

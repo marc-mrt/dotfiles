@@ -65,6 +65,18 @@ QtObject {
         Hyprland.dispatch('hl.dsp.focus({ workspace = ' + n + ' })')
     }
 
+    // Set one window property (alpha, no_dim, no_anim, …). `value` is the
+    // string Hyprland expects, e.g. "0 override" or "unset". The prop name
+    // and value are interpolated into Lua, so both must be plain words.
+    function setWindowProp(address, prop, value) {
+        const bare = root.bareAddress(address)
+        if (!/^[0-9a-f]+$/i.test(bare) || !/^[a-z_]+$/.test(prop)
+                || !/^[0-9a-z. ]+$/i.test(String(value)))
+            return
+        Hyprland.dispatch("hl.dsp.window.set_prop({ prop = '" + prop + "', value = '"
+            + value + "', window = 'address:0x" + bare + "' })")
+    }
+
     // Window class -> desktop entry -> theme icon path. "" when the class
     // is empty or nothing in the theme matches, which every caller renders
     // as a fallback glyph rather than a blank.

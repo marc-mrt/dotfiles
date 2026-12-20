@@ -1,17 +1,12 @@
 pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell.Hyprland
+import "windowGroups.js" as WindowGroups
 
-// SUPER+Tab window switcher — separate from the pad entirely (see
+// SUPER+Tab window switcher — separate from the Control Pane entirely (see
 // modules/WindowSwitcher.qml for the card, shell.qml for the toplevel).
 //
-// Window/workspace data comes straight from `hyprctl clients -j`, not
-// Quickshell's Hyprland.toplevels — its per-window lastIpcObject turned out
-// stale/unpopulated for windows that hadn't triggered a fresh IPC event
-// recently, which showed up as a real window on workspace 1 landing in a
-// bogus "workspace 0" bucket. hyprctl is cheap enough to shell out to on
-// every keypress.
+// Window/workspace data is a fresh services/Windows.qml snapshot per press.
 //
 // Navigating only moves the highlight; nothing is focused until commit()
 // (Enter) or select() (clicking a tile directly). cancel() (Escape /
@@ -23,12 +18,7 @@ QtObject {
     property bool shown: false
     property string selectedAddress: ""
 
-    // Windows grouped by workspace (ascending id), each group's windows in
-    // reading order — top-to-bottom, then left-to-right — of their actual
-    // tiled position, not focus history. Rows are clustered within a 20px
-    // band; ponytail: a flat two-key sort, not real layout awareness, good
-    // enough for typical tiling grids. Set from listProc below, not
-    // computed inline, since it's sourced from an async process.
+    // Windows.groups as of the last press; cleared on close.
     property var groups: []
 
     // Flat cycle sequence: every group's windows, in group (workspace)
@@ -43,72 +33,33 @@ QtObject {
     // this can't just be read back out of the hyprctl snapshot.
     property string _originAddress: ""
 
-    function _buildGroups(clients) {
-        const byWs = {}
-        for (const c of clients) {
-            if (!c || c.class === "org.quickshell" || c.pinned)
-                continue
-            const ws = (c.workspace && typeof c.workspace.id === "number") ? c.workspace.id : 0
-            if (!byWs[ws])
-                byWs[ws] = []
-            byWs[ws].push(c)
-        }
-        const wsIds = Object.keys(byWs).map(Number).sort((a, b) => a - b)
-        return wsIds.map(ws => ({
-            wsId: ws,
-            windows: byWs[ws].slice().sort((a, b) => {
-                const ay = a.at ? a.at[1] : 0
-                const by = b.at ? b.at[1] : 0
-                if (Math.abs(ay - by) > 20)
-                    return ay - by
-                const ax = a.at ? a.at[0] : 0
-                const bx = b.at ? b.at[0] : 0
-                return ax - bx
-            })
-        }))
-    }
-
-    function _flatten(groupList) {
-        const out = []
-        for (const g of groupList)
-            out.push(...g.windows.map(c => c.address))
-        return out
-    }
-
-    property Process listProc: Process {
-        command: ["hyprctl", "clients", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let clients = []
-                try {
-                    clients = JSON.parse(text)
-                } catch (e) {
-                    clients = []
-                }
-                const groupList = root._buildGroups(clients)
-                const seq = root._flatten(groupList)
-                root.groups = groupList
-                root.order = seq
-                if (seq.length === 0) {
-                    root.selectedAddress = ""
+    property Connections _windows: Connections {
+        target: Windows
+        function onRefreshed() {
+            if (!root._busy)
+                return
+            const seq = WindowGroups.cycleOrder(Windows.groups)
+            root.groups = Windows.groups
+            root.order = seq
+            if (seq.length === 0) {
+                root.selectedAddress = ""
+            } else {
+                const cur = seq.indexOf(root.selectedAddress)
+                if (cur !== -1) {
+                    root.selectedAddress = seq[(cur + root._dir + seq.length) % seq.length]
+                } else if (root._originAddress) {
+                    // First open (or the previous selection vanished
+                    // mid-cycle) — start from whatever was genuinely
+                    // focused before we opened (captured in cycle()),
+                    // not this snapshot's own "active" window, which by
+                    // now is frequently this overlay itself.
+                    const originIdx = seq.indexOf("0x" + root._originAddress)
+                    root.selectedAddress = seq[(Math.max(0, originIdx) + root._dir + seq.length) % seq.length]
                 } else {
-                    const cur = seq.indexOf(root.selectedAddress)
-                    if (cur !== -1) {
-                        root.selectedAddress = seq[(cur + root._dir + seq.length) % seq.length]
-                    } else if (root._originAddress) {
-                        // First open (or the previous selection vanished
-                        // mid-cycle) — start from whatever was genuinely
-                        // focused before we opened (captured in cycle()),
-                        // not this snapshot's own "active" window, which by
-                        // now is frequently this overlay itself.
-                        const originIdx = seq.indexOf("0x" + root._originAddress)
-                        root.selectedAddress = seq[(Math.max(0, originIdx) + root._dir + seq.length) % seq.length]
-                    } else {
-                        root.selectedAddress = seq[0]
-                    }
+                    root.selectedAddress = seq[0]
                 }
-                root._busy = false
             }
+            root._busy = false
         }
     }
 
@@ -140,7 +91,7 @@ QtObject {
         root._busy = true
         root.shown = true
         root.idleTimer.restart()
-        root.listProc.running = true
+        Windows.refresh()
     }
 
     // Enter: focus whatever is currently highlighted.

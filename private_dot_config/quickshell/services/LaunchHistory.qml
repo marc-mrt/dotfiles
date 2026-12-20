@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// How often each app has been launched from the pad, keyed by desktop-entry
+// How often each app has been launched from the Control Pane, keyed by desktop-entry
 // id, so search can float the apps you actually use. A service and not state
 // inside Search because Search is recreated every time the tab opens.
 // Persisted as a small JSON object under ~/.local/state so it survives

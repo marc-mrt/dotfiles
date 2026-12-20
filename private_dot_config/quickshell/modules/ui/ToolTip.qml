@@ -1,10 +1,10 @@
 import QtQuick
 import "../../config"
 
-// Bespoke hover label matching the pad's own surface styling (Colors.surface
-// + hairline border, see e.g. modules/Pad.qml's card) instead of
+// Bespoke hover label matching the Control Pane's own surface styling (Colors.surface
+// + hairline border, see e.g. modules/ControlPane.qml's card) instead of
 // QtQuick.Controls' ToolTip, which renders in the OS/Qt style and looks out
-// of place floating over this bespoke UI (see modules/pad/TrayRow.qml).
+// of place floating over this bespoke UI (see modules/controlpane/TrayRow.qml).
 Card {
     id: root
     property alias text: label.text

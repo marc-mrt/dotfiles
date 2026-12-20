@@ -25,7 +25,7 @@ QtObject {
     property real recordStartedAt: 0 // epoch seconds, from the script
 
     // mm:ss since the recording started, for the recording indicator and
-    // the pad chip. Ticks only while recording.
+    // the Control Pane chip. Ticks only while recording.
     property real now: Date.now() / 1000
     readonly property string elapsed: {
         const s = Math.max(0, Math.floor(root.now - root.recordStartedAt))

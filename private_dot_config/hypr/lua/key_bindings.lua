@@ -14,11 +14,11 @@ hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 
 -- Quickshell
-hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs ipc call pad toggleOverview"))
-hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call pad toggleWindows"))
-hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd("qs ipc call pad toggleWindowsBack"))
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("qs ipc call pad openClipboard"))
-hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call lutris toggle"))
+hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs ipc call controlPane toggle"))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call switcher next"))
+hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd("qs ipc call switcher prev"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("qs ipc call controlPane open clipboard"))
+hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call controlPane togglePanel games"))
 
 -- Capture: everything goes through ~/.local/bin/capture (grim/slurp/wf-recorder).
 -- Print / SUPER+SHIFT+S = area, SHIFT+Print = screen, like macOS:

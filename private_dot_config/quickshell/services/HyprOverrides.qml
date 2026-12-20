@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Persistence for the two settings the pad can change that otherwise only
+// Persistence for the two settings the Control Pane can change that otherwise only
 // live in RAM. Mouse.qml patches Hyprland through `hyprctl eval` and
 // Brightness.qml writes the monitor over DDC/CI; neither touches a config
 // file, so a reboot took the value back to whatever lua/options.lua said.
@@ -36,7 +36,7 @@ QtObject {
 
     readonly property string content:
         "-- This machine's own Hyprland overrides. Written by Quickshell\n"
-        + "-- (services/HyprOverrides.qml) whenever a pad slider moves, so hand\n"
+        + "-- (services/HyprOverrides.qml) whenever a Control Pane slider moves, so hand\n"
         + "-- edits are lost. Not tracked by chezmoi. Required last from\n"
         + "-- hyprland.lua so it wins over lua/options.lua.\n"
         + "\n"

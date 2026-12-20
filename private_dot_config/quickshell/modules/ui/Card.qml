@@ -4,7 +4,7 @@ import "../../config"
 
 // Every translucent bordered surface in the shell. Two variants, because
 // the shell only ever has two: raised — a surface floating above content
-// (the pad, a notification, the OSD toast, the switcher board, a tooltip,
+// (the Control Pane, a notification, the OSD toast, the switcher board, a tooltip,
 // a tray menu) — and sunken, a group of controls inset *into* one of those
 // (every tab section, the overview's expansion slot).
 //
@@ -18,9 +18,9 @@ import "../../config"
 //
 // `accented` is the one variation that does carry meaning — an accent
 // border says "this surface holds the compositor's focus", which is the
-// pad's alone (see modules/Pad.qml). Naming it keeps that cue explicit
+// Control Pane's alone (see modules/ControlPane.qml). Naming it keeps that cue explicit
 // instead of an unexplained exception at one call site. Callers that need
-// a different corner radius (the pad and the switcher board use radiusLarge)
+// a different corner radius (the Control Pane and the switcher board use radiusLarge)
 // just set `radius`; everything else takes the default for its variant.
 Rectangle {
     id: root
@@ -33,8 +33,8 @@ Rectangle {
     // Extra tint over the tide fill (toggle on / armed); transparent = none.
     property color tint: "transparent"
 
-    // r3 (Marc): every pad surface — tiles, rail, strip, thumbnails, tray,
-    // pane, search — shares ONE border, this one. Other components bind to
+    // Every Control Pane surface — big, medium and small cards, thumbnails, tray,
+    // panel host, search — shares ONE border, this one. Other components bind to
     // these tokens instead of writing another alpha copy; `hot` is the only
     // variation (state cues like armed amber and toggle-on accent remain
     // their own overrides on top of these).

@@ -6,7 +6,7 @@ import "../services"
 import "./ui" as W
 
 // Window/positioning (bottom-right, Overlay layer) lives in shell.qml.
-// Independent of pad visibility, mirroring the existing Osd.qml split.
+// Independent of Control Pane visibility, mirroring the existing Osd.qml split.
 //
 // Grouped by consecutive arrival, not by app overall — same visual card
 // style a lone toast used to have, but one card per run of same-app
@@ -23,9 +23,9 @@ import "./ui" as W
 // with the card dismissed on the way out. Simpler than hunting for a
 // specific icon, and no gesture leaves the card sitting there unread.
 //
-// While the pad is closed, a card auto-hides itself from view 6s after its
+// While the Control Pane is closed, a card auto-hides itself from view 6s after its
 // newest message (services/Notifications.qml's `groups[].expiresAt`) —
-// but stays in history, so opening the pad reveals it again alongside
+// but stays in history, so opening the Control Pane reveals it again alongside
 // everything else, in order, with no timeout at all while it's open. Only
 // clicking a card actually removes it from history.
 ColumnLayout {
@@ -48,11 +48,11 @@ ColumnLayout {
         interval: 1000
         // `now` only matters while some group can still expire: both
         // consumers (card visibility, waiting pill) are time-independent
-        // once every expiresAt is past, and critical / pad-shown don't read
+        // once every expiresAt is past, and critical / Control Pane-shown don't read
         // it. Reading `root.now` here re-evaluates each tick, so the timer
         // stops itself after the last expiry and restarts when a group
-        // arrives or the pad closes; triggeredOnStart refreshes a stale `now`.
-        running: !PadState.shown && Notifications.groups.some(g => root.now < g.expiresAt)
+        // arrives or the Control Pane closes; triggeredOnStart refreshes a stale `now`.
+        running: !ControlPaneState.shown && Notifications.groups.some(g => root.now < g.expiresAt)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.now = Date.now()
@@ -60,14 +60,16 @@ ColumnLayout {
 
     // Newest-first from the service; reversed here so the newest group is
     // the last (bottom-most) child — pinned at the corner shell.qml anchors
-    // this stack to, with older groups pushed upward above it. Stable
-    // aside from actual notification changes — no time dependency here.
-    property var displayGroups: [...Notifications.groups].reverse().map(
-        g => Object.assign({}, g, root.animMeta[g.id]))
+    // this stack to, with older groups pushed upward above it. Set in the
+    // same pass as the animation tracking below, so an arrival rebuilds the
+    // cards once.
+    // ponytail: a plain array model, so every change still recreates every
+    // card (hence the nonce); a model keyed by group id if that ever shows.
+    property var displayGroups: []
 
     // Tracks what's already been seen (by group id -> message count) so a
     // brand-new group can slide in while a burst added to an existing one
-    // just blinks its border — only while the pad is closed; arrivals
+    // just blinks its border — only while the Control Pane is closed; arrivals
     // while it's open (see `groups[].expiresAt` never applying then) don't
     // need either, they're just part of the list you're already looking
     // at. Keyed by id, not groupKey — a group's id stays fixed as it
@@ -77,33 +79,42 @@ ColumnLayout {
     // dedupes so a delegate that gets recreated for an unrelated reason
     // doesn't replay an animation it already played.
     property var seenCounts: ({})
-    property var animMeta: ({})
     property int nonceCounter: 0
 
     Connections {
         target: Notifications
-        function onGroupsChanged() {
-            const counts = {}
-            const meta = {}
-            for (const g of Notifications.groups) {
-                const prevCount = root.seenCounts[g.id]
-                if (!PadState.shown) {
-                    if (prevCount === undefined) {
-                        root.nonceCounter++
-                        meta[g.id] = { kind: "slide", nonce: root.nonceCounter }
-                    } else if (g.messages.length > prevCount) {
-                        root.nonceCounter++
-                        meta[g.id] = { kind: "blink", nonce: root.nonceCounter }
-                    }
+        function onGroupsChanged() { root.syncGroups() }
+    }
+    Component.onCompleted: root.syncGroups()
+
+    function syncGroups() {
+        const counts = {}
+        const meta = {}
+        for (const g of Notifications.groups) {
+            const prevCount = root.seenCounts[g.id]
+            if (!ControlPaneState.shown) {
+                if (prevCount === undefined) {
+                    root.nonceCounter++
+                    meta[g.id] = { kind: "slide", nonce: root.nonceCounter }
+                } else if (g.messages.length > prevCount) {
+                    root.nonceCounter++
+                    meta[g.id] = { kind: "blink", nonce: root.nonceCounter }
                 }
-                counts[g.id] = g.messages.length
             }
-            root.animMeta = meta
-            root.seenCounts = counts
+            counts[g.id] = g.messages.length
         }
+        root.seenCounts = counts
+        root.displayGroups = [...Notifications.groups].reverse().map(
+            g => Object.assign({}, g, meta[g.id]))
     }
 
-    // Visible cards for shell.qml's blur regions, as on the pad.
+    // Something is on screen: a card in the corner or the waiting pill.
+    // From data, not from the cards' `visible`, which reads false while
+    // shell.qml keeps the window unmapped — and this decides that mapping.
+    readonly property bool occupied: root.waiting > 0
+        || Notifications.groups.some(g => Notifications.inCorner(g, root.now))
+
+    // Visible cards for shell.qml's blur regions, as on the Control Pane.
     readonly property var blurCards: {
         const out = []
         for (let i = 0; i < groupRepeater.count; ++i)
@@ -125,14 +136,13 @@ ColumnLayout {
             // during the drag — releasing then either dismisses it or
             // settles it back, and the timeout applies again from there.
             // Critical cards skip both the timeout and DND; DND otherwise
-            // keeps new arrivals out of the corner until the pad opens.
-            visible: PadState.shown || cardMa.pressed || card.modelData.critical
-                || (!Notifications.dnd && root.now < card.modelData.expiresAt)
+            // keeps new arrivals out of the corner until the Control Pane opens.
+            visible: cardMa.pressed || Notifications.inCorner(card.modelData, root.now)
             Layout.preferredWidth: Metrics.notifCardWidth
             implicitHeight: content.implicitHeight + 28
             // Neutral by default, deliberately NOT accent: an accent border
             // means "this surface holds Hyprland's focus", which is the
-            // pad's alone (see modules/Pad.qml). Notifications never take
+            // Control Pane's alone (see modules/ControlPane.qml). Notifications never take
             // focus — their layer is unfocusable — so they only ever borrow it for
             // the two cases below, where it reads as "look here" rather
             // than "focused".
@@ -146,7 +156,7 @@ ColumnLayout {
             // intact, so the two cues genuinely can't collide.
             readonly property bool selected: card.modelData.id === Notifications.selectedGroupId
             property bool blinking: false
-            // Pad language (r5): tide card; selection, blink and hover use
+            // Control Pane language: tide card; selection, blink and hover use
             // the tide hot state instead of the accent border.
             tide: true
             hot: cardMa.containsMouse || card.selected || card.blinking
@@ -302,9 +312,9 @@ ColumnLayout {
                     if (Math.abs(cardMa.dragX) > 8)
                         return
                     Notifications.activateGroup(card.modelData.messages)
-                    // Jumping to another window means the pad is in the
+                    // Jumping to another window means the Control Pane is in the
                     // way; harmless no-op when it was never open.
-                    PadState.close()
+                    ControlPaneState.close()
                 }
             }
 
@@ -328,7 +338,7 @@ ColumnLayout {
             // corner only the newest 2 show, with a "+N more" line on top.
             readonly property var shownMessages: {
                 const r = [...card.modelData.messages].reverse()
-                return !PadState.shown && r.length > 2 ? r.slice(-2) : r
+                return !ControlPaneState.shown && r.length > 2 ? r.slice(-2) : r
             }
 
             ColumnLayout {
@@ -459,7 +469,7 @@ ColumnLayout {
                                     text: msgRow.modelData.body
                                     textFormat: Text.StyledText
                                     wrapMode: Text.Wrap
-                                    maximumLineCount: PadState.shown ? 99999 : 3
+                                    maximumLineCount: ControlPaneState.shown ? 99999 : 3
                                     elide: Text.ElideRight
                                     color: Colors.alpha(Colors.tideLabel, 0.70)
                                     font.family: "Inter"
@@ -482,15 +492,15 @@ ColumnLayout {
         }
     }
 
-    // What arrived since the pad was last open and is no longer (or, under
+    // What arrived since the Control Pane was last open and is no longer (or, under
     // DND, never was) on screen. With no bar this pill is the only trace of
-    // it; clicking opens the pad, which shows the whole history.
+    // it; clicking opens the Control Pane, which shows the whole history.
     readonly property int waiting: {
-        if (PadState.shown)
+        if (ControlPaneState.shown)
             return 0
         let n = 0
         for (const g of Notifications.groups) {
-            if (g.critical || (!Notifications.dnd && root.now < g.expiresAt))
+            if (Notifications.inCorner(g, root.now))
                 continue
             for (const m of g.messages)
                 if (m.receivedAtMs > Notifications.seenAtMs)
@@ -534,7 +544,7 @@ ColumnLayout {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: PadState.toggle()
+            onClicked: ControlPaneState.toggle()
         }
     }
 }

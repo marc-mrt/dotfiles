@@ -5,7 +5,7 @@ import "../services"
 import "./ui" as W
 
 // Content only — window/positioning lives in shell.qml, same split as
-// Pad.qml/NotificationStack.qml. Driven entirely by services/Osd.qml.
+// ControlPane.qml/NotificationStack.qml. Driven entirely by services/Osd.qml.
 RowLayout {
     id: root
     spacing: 10
