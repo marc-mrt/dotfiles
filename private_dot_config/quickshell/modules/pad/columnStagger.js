@@ -153,15 +153,20 @@ function planList(groups, focusedWsId, monitor, o) {
             const sz = w.size || [0, 0]
             // Same inset and minimum as the switcher's tiles: tileGap on
             // every side gives adjacent copies breathing room.
+            const slot = {
+                x: canvasX + (at[0] - e.minX) * e.scale + o.tileGap / 2,
+                y: canvasY + (at[1] - e.minY) * e.scale + o.tileGap / 2,
+                width: Math.max(8, sz[0] * e.scale - o.tileGap),
+                height: Math.max(8, sz[1] * e.scale - o.tileGap)
+            }
+            // Only the focused workspace's windows are on screen; the others'
+            // copies start and end in their slot.
+            const flies = e.group.wsId === focusedWsId
             copies.push({
                 client: w,
-                sourceRect: mapClientRect(w, monitor),
-                slot: {
-                    x: canvasX + (at[0] - e.minX) * e.scale + o.tileGap / 2,
-                    y: canvasY + (at[1] - e.minY) * e.scale + o.tileGap / 2,
-                    width: Math.max(8, sz[0] * e.scale - o.tileGap),
-                    height: Math.max(8, sz[1] * e.scale - o.tileGap)
-                }
+                flies: flies,
+                sourceRect: flies ? mapClientRect(w, monitor) : slot,
+                slot: slot
             })
         }
         y += entryH(e) + o.entryGap

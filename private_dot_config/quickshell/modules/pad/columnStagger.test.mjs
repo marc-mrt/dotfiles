@@ -118,7 +118,12 @@ assert.equal(plan.copies.length, 3)
 const e1 = plan.entries[0]
 const c0 = plan.copies[0]
 assert.equal(c0.client, groups[1].windows[0])
-assert.deepEqual({ ...c0.sourceRect }, { x: 10, y: 10, width: 2540, height: 1420 })
+// Only the focused workspace's copies fly from the real window rects; other
+// workspaces' windows are not on screen, so their copies start in the slot.
+assert.equal(c0.flies, false)
+assert.deepEqual({ ...c0.sourceRect }, { ...c0.slot })
+assert.equal(plan.copies[1].flies, true)
+assert.deepEqual({ ...plan.copies[1].sourceRect }, { x: 10, y: 10, width: 766, height: 1420 })
 assert.ok(Math.abs(c0.slot.x - (e1.canvasX + opts.tileGap / 2)) < 0.01)
 assert.ok(Math.abs(c0.slot.y - (e1.canvasY + opts.tileGap / 2)) < 0.01)
 assert.ok(Math.abs(c0.slot.width - (2540 * fitScale - opts.tileGap)) < 0.01)

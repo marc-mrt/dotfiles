@@ -46,6 +46,7 @@ W.Card {
         flyTimer.stop()
         settleTimer.stop()
         backTimer.stop()
+        gridTimer.stop()
         doneTimer.stop()
         sourceRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
         panelId = id
@@ -82,6 +83,7 @@ W.Card {
         flyTimer.stop()
         settleTimer.stop()
         backTimer.stop()
+        gridTimer.stop()
         doneTimer.stop()
         visible = false
         busy = false
@@ -123,14 +125,21 @@ W.Card {
                 return
             pane.behaviorEnabled = true
             pane.sourceOpacity = 1
-            pane.gridOpacity = 1
             pane.radius = Metrics.tideRadiusTile
             pane.x = pane.sourceRect.x
             pane.y = pane.sourceRect.y
             pane.width = pane.sourceRect.width
             pane.height = pane.sourceRect.height
+            // The pane is see-through: the grid returns only once the
+            // return flight is mostly over, so it never shows through.
+            gridTimer.restart()
             doneTimer.restart()
         }
+    }
+    Timer {
+        id: gridTimer
+        interval: 150
+        onTriggered: pane.gridOpacity = 1
     }
     Timer {
         id: doneTimer

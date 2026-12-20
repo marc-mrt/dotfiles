@@ -93,7 +93,25 @@ Item {
             // Same grouping, filter and stable reading order as the switcher;
             // its selection/visibility state deliberately stays untouched.
             root.groups = SwitcherState._buildGroups(root.clients)
+            // Only the first snapshot after opening flies; later refreshes
+            // (a workspace appearing, a focus change) rebuild the delegates,
+            // which must then sit in their slots instead of flying again.
+            if (!root.flown) {
+                root.flown = true
+                settleTimer.restart()
+            }
         })
+    }
+
+    // True once the open flight is over: new delegates start in their slot.
+    property bool flown: false
+    property bool settled: false
+
+    Timer {
+        id: settleTimer
+        interval: ColumnStagger.ENTRY_HOLD_MS + ColumnStagger.ENTRY_MAX_MS
+            + ColumnStagger.SLIDE_MS
+        onTriggered: root.settled = true
     }
 
     function activate(address) {
@@ -111,6 +129,9 @@ Item {
     Connections {
         target: PadState
         function onShownChanged() {
+            root.flown = false
+            root.settled = false
+            settleTimer.stop()
             if (PadState.shown)
                 root.refresh()
             else
@@ -285,12 +306,36 @@ Item {
 
                 // Creation is the entry trigger because delegates appear when
                 // the asynchronous hyprctl snapshot lands after the pad opens.
-                Component.onCompleted: flyIn.restart()
+                // After the open flight, or for another workspace's window,
+                // the copy starts in its slot.
+                Component.onCompleted: {
+                    if (root.settled || !thumb.modelData.flies)
+                        thumb.flight = 1
+                    else
+                        flyIn.restart()
+                }
+
+                // Copies that never fly appear and fade with their entry.
+                opacity: thumb.modelData.flies || PadState.shown ? 1 : 0
+                Behavior on opacity {
+                    enabled: !thumb.modelData.flies
+                    SequentialAnimation {
+                        PauseAnimation {
+                            duration: PadState.shown
+                                ? 0 : ColumnStagger.EXIT_SPAN_MS
+                        }
+                        NumberAnimation {
+                            duration: PadState.shown
+                                ? 0 : ColumnStagger.ENTRY_FADE_MS
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
 
                 Connections {
                     target: PadState
                     function onShownChanged() {
-                        if (!PadState.shown) {
+                        if (!PadState.shown && thumb.modelData.flies) {
                             flyIn.stop()
                             flyOut.restart()
                         }
