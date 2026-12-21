@@ -61,5 +61,5 @@ export EDITOR=nvim
 {{ if eq .chezmoi.os "darwin" -}}
 export VISUAL=$EDITOR
 {{ else -}}
-export VISUAL="flatpak run dev.zed.Zed -n"
+export VISUAL="zeditor -n"
 {{ end -}}
