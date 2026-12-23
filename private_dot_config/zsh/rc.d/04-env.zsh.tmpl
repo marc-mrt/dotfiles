@@ -11,6 +11,12 @@
 [[ -x /opt/homebrew/bin/brew ]] &&
     eval "$(/opt/homebrew/bin/brew shellenv)"
 
+# Nix: ~/.nix-profile/bin (regarde, direnv, node) and nix itself. The installer
+# adds this to /etc/zshrc, which macOS updates overwrite. Does nothing when it
+# already ran there.
+[[ -r /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]] &&
+    . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+
 {{ end -}}
 # -U ensures each entry in these is unique (that is, discards duplicates).
 export -U PATH path FPATH fpath MANPATH manpath
