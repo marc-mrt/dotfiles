@@ -36,6 +36,3 @@ style = "yellow"
 [python]
 format = "[$virtualenv]($style) "
 style = "bright-black"
-
-[mise]
-disabled = false
