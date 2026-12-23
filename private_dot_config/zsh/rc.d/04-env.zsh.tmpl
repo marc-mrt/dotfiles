@@ -24,6 +24,7 @@ path=(
     ~/.local/bin
     ~/.bun/bin
     $path
+    ~/.cargo/bin
 )
 
 # In order to be able to `autoload` a function for use on the command line, it
@@ -45,11 +46,11 @@ fpath=(
     $fpath
 )
 
-# Mise.
-# Guarded so a fresh machine without mise still gets a working shell instead
+# direnv: loads a project's Nix dev shell (`use flake` in its .envrc) on cd.
+# Guarded so a fresh machine without direnv still gets a working shell instead
 # of an error on every prompt.
-command -v mise >/dev/null &&
-    eval "$(mise activate zsh)"
+command -v direnv >/dev/null &&
+    eval "$(direnv hook zsh)"
 
 # gpg key
 export GPG_TTY=$TTY
