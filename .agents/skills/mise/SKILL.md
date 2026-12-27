@@ -23,6 +23,6 @@ node <worktree>/.agents/checks/question-tool.mjs
 No pre-commit hook is configured and no dependency install is needed.
 
 ## Standards
-`dot_agents/AGENTS.md` — pragmatic first-principles, systems over symptoms, speed plus quality (imported by `/home/marc/.agents/AGENTS.md`).
-`dot_claude/CLAUDE.md` — draft PRs; imports AGENTS.md.
+`dot_agents/AGENTS.md` — pragmatic first-principles, systems over symptoms, speed plus quality, draft PRs (imported by `/home/marc/.agents/AGENTS.md`).
+`dot_claude/CLAUDE.md` — imports AGENTS.md.
 `README.md` — repo purpose and chezmoi bootstrap.
