@@ -7,8 +7,8 @@
     refreshPeriod = "168h"
 
 # opencode's and Pi's always-on plugins, linked into ~/.config/opencode/plugins/
-# and ~/.pi/agent/. caveman
-# and i-have-adhd are not on npm; all three come the same way so nothing is copied.
+# and ~/.pi/agent/. caveman and i-have-adhd are not on npm; all three come the
+# same way so nothing is copied.
 [".config/opencode/vendor/caveman"]
     type = "git-repo"
     url = "https://github.com/JuliusBrussee/caveman.git"
