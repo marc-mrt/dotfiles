@@ -6,7 +6,8 @@
     url = "https://github.com/marc-mrt/chef.git"
     refreshPeriod = "168h"
 
-# opencode's always-on plugins, linked into ~/.config/opencode/plugins/. caveman
+# opencode's and Pi's always-on plugins, linked into ~/.config/opencode/plugins/
+# and ~/.pi/agent/. caveman
 # and i-have-adhd are not on npm; all three come the same way so nothing is copied.
 [".config/opencode/vendor/caveman"]
     type = "git-repo"
