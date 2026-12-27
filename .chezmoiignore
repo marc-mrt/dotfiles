@@ -26,6 +26,23 @@ README.md
 .config/opencode/agents
 .config/opencode/agents/**
 
+# Pi: ~/.pi holds credentials (auth.json), providers and models (models.json,
+# models-store.json, settings.json), sessions, npm and other state, the approval
+# classifier's config, and the links chef's install makes (agents,
+# extensions/chef). So allowlist what this repo owns: the rest is never managed,
+# nor swept in by `chezmoi add`, including files a later Pi adds.
+.pi/*
+!.pi/agent
+.pi/agent/*
+!.pi/agent/AGENTS.md
+!.pi/agent/APPEND_SYSTEM.md
+!.pi/agent/.i-have-adhd-always
+!.pi/agent/extensions
+.pi/agent/extensions/*
+!.pi/agent/extensions/question.ts
+!.pi/agent/extensions/ponytail
+!.pi/agent/extensions/i-have-adhd.ts
+
 # Machine-specific, never in this public repo: regarde's config (repos, trackers),
 # and opencode's system layer (providers, models, MCP servers, agent models),
 # which lives outside $HOME in /etc/opencode or /Library/Application Support/opencode.
