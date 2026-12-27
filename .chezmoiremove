@@ -1,1 +1,4 @@
 .config/nvim/after/queries/toml/injections.scm
+
+# Vendored plugins moved to ~/.agents/vendor/ (.chezmoiexternal.toml).
+.config/opencode/vendor
