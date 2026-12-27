@@ -12,11 +12,13 @@ None.
 ## Check
 - `chezmoi --source <worktree> apply --dry-run` (add `--exclude=scripts,externals` to skip network and scripts).
 - `chezmoi --source <worktree> managed` to see what the branch manages.
+- `node .agents/checks/question-tool.mjs` checks Pi's `ask_user` tool with a fake `pi` and `ctx` (needs `pi` on PATH; no session, no model).
 - No CI workflow, Makefile, pre-commit hook or test suite.
 
 ## Gate
 ```
 chezmoi --source <worktree> apply --dry-run
+node <worktree>/.agents/checks/question-tool.mjs
 ```
 No pre-commit hook is configured and no dependency install is needed.
 
