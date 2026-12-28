@@ -42,6 +42,9 @@ README.md
 !.pi/agent/extensions/question.ts
 !.pi/agent/extensions/ponytail
 !.pi/agent/extensions/i-have-adhd.ts
+!.pi/agent/themes
+.pi/agent/themes/*
+!.pi/agent/themes/carbonfox.json
 
 # Machine-specific, never in this public repo: regarde's config (repos, trackers),
 # and opencode's system layer (providers, models, MCP servers, agent models),
