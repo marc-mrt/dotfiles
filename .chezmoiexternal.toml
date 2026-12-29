@@ -6,8 +6,8 @@
     url = "https://github.com/marc-mrt/chef.git"
     refreshPeriod = "168h"
 
-# opencode's and Pi's always-on plugins, linked into ~/.config/opencode/plugins/
-# and ~/.pi/agent/. Under ~/.agents/ so no harness's config directory owns them.
+# Pi's always-on plugins, linked into ~/.pi/agent/. Under ~/.agents/ so no
+# harness's config directory owns them.
 # caveman and i-have-adhd are not on npm; all three come the same way so nothing
 # is copied.
 [".agents/vendor/caveman"]

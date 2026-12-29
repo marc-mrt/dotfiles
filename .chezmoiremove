@@ -2,3 +2,12 @@
 
 # Vendored plugins moved to ~/.agents/vendor/ (.chezmoiexternal.toml).
 .config/opencode/vendor
+
+# opencode is gone. Only the files this repo managed are listed: the rest of
+# ~/.config/opencode is the machine's own.
+.config/opencode/opencode.jsonc
+.config/opencode/commands/chef.md
+.config/opencode/plugins/caveman
+.config/opencode/plugins/ponytail.js
+.config/opencode/plugins/i-have-adhd.js
+.config/opencode/.i-have-adhd-always
